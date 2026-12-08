@@ -40,3 +40,46 @@ export function indicadoresDelMes(resumen, mes) {
     },
   ].filter(Boolean);
 }
+
+const suma = (movimientos, tipo) => movimientos.filter((m) => m.tipo === tipo).reduce((total, m) => total + m.monto_ars, 0);
+
+/**
+ * Lo que está en la lista de Movimientos, con el mismo filtro aplicado al mes anterior: cuánto salió y entró, cuántos
+ * movimientos son y cómo fue el mes anterior. `gastosDelMes` da la parte del gasto cuando hay un filtro.
+ */
+export function indicadoresDeLaLista({ movimientos, anteriores, filtrado, gastosDelMes, mesAnterior, hastaDia }) {
+  const salio = suma(movimientos, 'gasto');
+  const entro = suma(movimientos, 'ingreso');
+  const antes = anteriores && suma(anteriores, 'gasto');
+  const diferencia = antes === null ? null : salio - antes;
+  return [
+    {
+      clave: 'salio',
+      tono: 'gasto',
+      icono: 'salio',
+      titulo: 'Salió',
+      monto: salio,
+      parte: filtrado ? parteDe(salio, gastosDelMes) : null,
+      nota: filtrado ? 'del gasto del mes' : null,
+    },
+    (entro > 0 || !filtrado) && { clave: 'entro', tono: 'ingreso', icono: 'entro', titulo: 'Entró', monto: entro },
+    {
+      clave: 'cantidad',
+      tono: 'neutro',
+      icono: 'lista',
+      titulo: 'Movimientos',
+      texto: String(movimientos.length),
+      nota: filtrado ? 'con el filtro' : 'en el mes',
+    },
+    antes !== null && {
+      clave: 'antes',
+      tono: diferencia > 0 ? 'alerta' : 'ahorro',
+      icono: diferencia > 0 ? 'sube' : 'baja',
+      titulo: `Salió en ${nombreMesSolo(mesAnterior)}`,
+      monto: antes,
+      nota: `${hastaDia ? `Del 1 al ${hastaDia}: ` : ''}${
+        diferencia === 0 ? 'ahora va lo mismo' : `ahora van ${dinero(Math.abs(diferencia))} ${diferencia > 0 ? 'más' : 'menos'}`
+      }`,
+    },
+  ].filter(Boolean);
+}

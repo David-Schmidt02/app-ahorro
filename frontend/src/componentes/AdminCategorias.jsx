@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
 import { api } from '../lib/api';
 import { nombreMesSolo } from '../lib/fechas';
-import { dinero, montoATexto, parsearMonto } from '../lib/formato';
+import { dinero } from '../lib/formato';
 import { GRUPOS_ICONOS, ICONO_CATEGORIA_POR_DEFECTO, ICONOS_CATEGORIA } from '../lib/iconos';
 import CampoMonto from './CampoMonto';
 import Estado from './Estado';
@@ -57,8 +58,6 @@ function FormCategoria({ categoria, tipoInicial, onListo }) {
   const [nombre, setNombre] = useState(categoria?.nombre ?? '');
   const [icono, setIcono] = useState(categoria?.icono in ICONOS_CATEGORIA ? categoria.icono : ICONO_CATEGORIA_POR_DEFECTO);
   const [color, setColor] = useState(categoria?.color ?? COLORES[0]);
-  const [periodo, setPeriodo] = useState(categoria?.cupo_semanal != null ? 'semana' : 'mes');
-  const [presupuesto, setPresupuesto] = useState(montoATexto(categoria?.cupo_semanal ?? categoria?.presupuesto));
   const [prescindible, setPrescindible] = useState(categoria?.prescindible ?? false);
   const [error, setError] = useState(null);
   const tipo = categoria?.tipo ?? tipoInicial;
@@ -77,17 +76,8 @@ function FormCategoria({ categoria, tipoInicial, onListo }) {
   const guardar = (e) => {
     e.preventDefault();
     if (!nombre.trim()) return setError('Poné un nombre');
-    const valor = presupuesto.trim() ? parsearMonto(presupuesto) : null;
-    if (presupuesto.trim() && !valor) return setError(`El ${periodo === 'semana' ? 'cupo' : 'presupuesto'} tiene que ser un monto válido`);
-    const esGasto = tipo === 'gasto';
-    const cuerpo = {
-      nombre: nombre.trim(),
-      icono,
-      color,
-      presupuesto: esGasto && periodo === 'mes' ? valor : null,
-      cupo_semanal: esGasto && periodo === 'semana' ? valor : null,
-      prescindible: esGasto && prescindible,
-    };
+    // Los topes (cupo o presupuesto) se ponen en Plan › Topes: acá no se tocan
+    const cuerpo = { nombre: nombre.trim(), icono, color, prescindible: tipo === 'gasto' && prescindible };
     if (categoria) return enviar('PATCH', `/categorias/${categoria.id}`, cuerpo, 'Categoría guardada');
     return enviar('POST', '/categorias', { ...cuerpo, tipo }, 'Categoría creada');
   };
@@ -137,27 +127,10 @@ function FormCategoria({ categoria, tipoInicial, onListo }) {
         </fieldset>
       )}
       {tipo === 'gasto' && (
-        <fieldset className="campo">
-          <legend>Tope de gasto (opcional)</legend>
-          <div className="segmentado segmentado--chico segmentado--ancho" role="group" aria-label="Período del tope">
-            <button type="button" aria-pressed={periodo === 'mes'} onClick={() => setPeriodo('mes')}>
-              Presupuesto por mes
-            </button>
-            <button type="button" aria-pressed={periodo === 'semana'} onClick={() => setPeriodo('semana')}>
-              Cupo por semana
-            </button>
-          </div>
-          <CampoMonto
-            id="presupuesto"
-            etiqueta={periodo === 'semana' ? 'Cupo semanal' : 'Presupuesto mensual'}
-            valor={presupuesto}
-            onCambio={setPresupuesto}
-            moneda="ARS"
-          />
-          {periodo === 'semana' && (
-            <p className="tenue">Si se pasan, se descuenta de la semana siguiente. Lo que sobra va al ahorro.</p>
-          )}
-        </fieldset>
+        <p className="tenue">
+          {tope(categoria ?? {}) ? `Tope: ${tope(categoria)}. ` : ''}Los topes (un cupo por semana o un presupuesto por mes) se ponen en{' '}
+          <Link to={categoria ? `/plan/cupos?agregar=${categoria.id}` : '/plan/cupos'}>Plan › Topes</Link>.
+        </p>
       )}
       {error && (
         <p className="error" role="alert">

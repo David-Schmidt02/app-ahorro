@@ -1,7 +1,10 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import CabeceraPlan from '../componentes/CabeceraPlan';
 import Estado from '../componentes/Estado';
+import FormObjetivo from '../componentes/FormObjetivo';
 import Grafico, { Leyenda, SelectorTipo, Tabla } from '../componentes/Grafico';
+import Hoja from '../componentes/Hoja';
 import { IconoCategoria } from '../componentes/Icono';
 import Medidor from '../componentes/Medidor';
 import SelectorRitmo from '../componentes/SelectorRitmo';
@@ -47,7 +50,7 @@ function Kpi({ titulo, monto, objetivo, notas, accion = null }) {
   );
 }
 
-function Kpis({ datos, ritmo, onRitmo }) {
+function Kpis({ datos, ritmo, onRitmo, onObjetivo }) {
   const { ahorro_plan: plan, ahorro_proyectado: proyectado, objetivo_ars: objetivo } = datos;
   const diferencia = proyectado === null ? null : proyectado - plan;
   const enCurso = datos.dias.some((d) => d.estimado) && proyectado !== null;
@@ -57,6 +60,11 @@ function Kpis({ datos, ritmo, onRitmo }) {
         titulo="Ahorro según el plan"
         monto={plan}
         objetivo={objetivo}
+        accion={
+          <button type="button" className="enlace-boton" onClick={onObjetivo}>
+            {objetivo ? `Objetivo ${dinero(objetivo)} · Cambiar` : 'Definir un objetivo'}
+          </button>
+        }
         notas={[{ texto: `Ingresos ${dinero(datos.ingresos)} menos el plan de ${dinero(datos.gasto_plan)}.` }]}
       />
       <Kpi
@@ -94,6 +102,11 @@ function PlanContraGastado({ datos, ritmo }) {
   const conProyeccion = datos.dias.some((d) => d.estimado && d.gastado !== null);
   const conGasto = datos.dias.some((d) => d.gastado !== null);
 
+  const pie = conProyeccion
+    ? `Acumulado del mes; desde mañana, la proyección: los fijos que faltan, lo que queda de los cupos y, en el resto, el ritmo de gasto de ${
+        ritmo === 'meses' ? 'los últimos 3 meses' : 'las últimas 4 semanas'
+      }.`
+    : 'Acumulado del mes.';
   return (
     <section className="tarjeta">
       <header className="tarjeta__cabecera">
@@ -115,9 +128,7 @@ function PlanContraGastado({ datos, ritmo }) {
         exceso={{ serie: 'gastado', limite: 'plan' }}
         descripcion={`Lo gastado en ${nombreMesSolo(datos.mes)}, acumulado día a día, contra el plan${conProyeccion ? ', con la proyección desde hoy' : ''}.`}
       />
-      <p className="tenue pie-grafico">Acumulado del mes{conProyeccion
-          ? `; desde mañana, la proyección: los fijos que faltan, lo que queda de los cupos y, en el resto, el ritmo de gasto de ${ritmo === 'meses' ? 'los últimos 3 meses' : 'las últimas 4 semanas'}`
-          : ''}.</p>
+      <p className="tenue pie-grafico">{pie}</p>
       <Tabla puntos={puntos} series={SERIES} rotulo="Día" />
     </section>
   );
@@ -144,7 +155,8 @@ function NecesarioYPrescindible({ mes }) {
       <h2 className="tarjeta__titulo">Necesario y prescindible, mes a mes</h2>
       {!conMarcas ? (
         <p className="tenue">
-          Marquen en <Link to="/movimientos?vista=categorias">Movimientos › Categorías</Link> cuáles son prescindibles (salidas, ropa, gustos) para ver acá cuánto pesan.
+          Marquen en <Link to="/movimientos?vista=categorias">Movimientos › Categorías</Link> cuáles son prescindibles (salidas, ropa, gustos) para
+          ver acá cuánto pesan.
         </p>
       ) : (
         <>
@@ -236,11 +248,77 @@ function QueCambio({ mes }) {
   );
 }
 
+// Más filas ya no se leen; el resto se cuenta
+const MAXIMO_FUERA = 6;
+
+/**
+ * Lo gastado en categorías sin cupo ni presupuesto (sin los fijos): es lo que el plan no ve y lo que el ritmo
+ * proyecta hasta fin de mes. Cada una lleva a Plan › Topes para ponerle un tope.
+ */
+function FueraDelPlan({ mes, ritmo }) {
+  const { datos: resumen } = useApi(`/resumen?mes=${mes}&ritmo=${ritmo}`);
+  if (!resumen) return null;
+  const filas = resumen.categorias
+    .filter((c) => c.cupo_semanal == null && !c.presupuesto && c.gastado - c.gastado_programado > 0)
+    .map((c) => ({ categoria: c.categoria, prescindible: c.prescindible, valor: c.gastado - c.gastado_programado }))
+    .sort((a, b) => b.valor - a.valor);
+  const total = filas.reduce((suma, f) => suma + f.valor, 0);
+  const mayor = filas[0]?.valor ?? 1;
+  const visibles = filas.slice(0, MAXIMO_FUERA);
+
+  return (
+    <section className="tarjeta">
+      <header className="tarjeta__cabecera">
+        <h2 className="tarjeta__titulo">Fuera del plan</h2>
+        <span className="tenue">Sin cupo ni presupuesto, sin fijos</span>
+      </header>
+      {filas.length === 0 ? (
+        <p className="tenue">Todo lo que gastaron este mes tiene un tope.</p>
+      ) : (
+        <>
+          <p className="tenue">
+            Gastaron {dinero(total)} en categorías sin tope
+            {resumen.estimado_resto > 0 && <> y, a este ritmo, se suman {dinero(resumen.estimado_resto)} hasta fin de mes</>}. Es lo que más mueve el
+            ahorro proyectado.
+          </p>
+          <ul className="cambios">
+            {visibles.map((f) => (
+              <li key={f.categoria.id} className="cambio">
+                <IconoCategoria icono={f.categoria.icono} color={f.categoria.color} />
+                <span className="cambio__texto">
+                  <span>{f.categoria.nombre}</span>
+                  <Link className="enlace-chico" to={`/plan/cupos?agregar=${f.categoria.id}`}>
+                    Ponerle tope
+                  </Link>
+                </span>
+                <span className="cambio__pista cambio__pista--simple" aria-hidden="true">
+                  <span className="cambio__barra" style={{ width: `${(f.valor / mayor) * 100}%`, background: f.categoria.color }} />
+                </span>
+                <span className="importe">{dinero(f.valor)}</span>
+              </li>
+            ))}
+          </ul>
+          {filas.length > visibles.length && <p className="tenue">Y {filas.length - visibles.length} categorías más.</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
 /** Plan › Resumen: cuánto ahorrarían con el plan del mes y cuánto van logrando, con el plan contra lo gastado día a día. */
 export default function PlanResumen() {
   const { mes } = useApp();
   const [ritmo, setRitmo] = useRitmo();
   const { datos, error, reintentar } = useApi(`/plan?mes=${mes}&ritmo=${ritmo}`);
+  // El objetivo se edita acá, junto a lo que lo usa; `?objetivo=1` (desde Inicio) abre el formulario
+  const [parametros, setParametros] = useSearchParams();
+  const [editando, setEditando] = useState(false);
+  const objetivoAbierto = editando || parametros.get('objetivo') === '1';
+  const { datos: preferencias } = useApi(objetivoAbierto ? '/preferencias' : null);
+  const cerrarObjetivo = () => {
+    setEditando(false);
+    if (parametros.get('objetivo')) setParametros({}, { replace: true });
+  };
 
   return (
     <>
@@ -248,15 +326,19 @@ export default function PlanResumen() {
       <Estado datos={datos} error={error} reintentar={reintentar}>
         {datos && (
           <div className="pila pantalla plan-resumen">
-            <Kpis datos={datos} ritmo={ritmo} onRitmo={setRitmo} />
+            <Kpis datos={datos} ritmo={ritmo} onRitmo={setRitmo} onObjetivo={() => setEditando(true)} />
             <PlanContraGastado datos={datos} ritmo={ritmo} />
             <div className="dos-columnas dos-columnas--parejas">
-              <NecesarioYPrescindible mes={mes} />
+              <FueraDelPlan mes={mes} ritmo={ritmo} />
               <QueCambio mes={mes} />
             </div>
+            <NecesarioYPrescindible mes={mes} />
           </div>
         )}
       </Estado>
+      <Hoja titulo="Objetivo de ahorro mensual" abierta={objetivoAbierto} onCerrar={cerrarObjetivo}>
+        {objetivoAbierto && preferencias && <FormObjetivo preferencias={preferencias} onListo={cerrarObjetivo} />}
+      </Hoja>
     </>
   );
 }

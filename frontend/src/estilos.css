@@ -749,6 +749,19 @@ a {
   border-radius: 3px;
 }
 
+/* Sin centro: la barra crece desde la izquierda */
+.cambio__pista--simple::before {
+  content: none;
+}
+
+.cambio__pista--simple .cambio__barra {
+  left: 0;
+}
+
+.enlace-chico {
+  font-size: 13px;
+}
+
 .cambio__barra.es-suba {
   left: 50%;
   background: var(--margen);
@@ -1206,12 +1219,6 @@ a {
   border-color: transparent;
   background: var(--verde-suave);
   color: var(--verde);
-}
-
-.pie {
-  text-align: center;
-  font-size: 14px;
-  color: var(--tinta-3);
 }
 
 
@@ -2751,6 +2758,7 @@ path.anillo {
   }
 
   .libreta .renglon--tabla {
+    grid-template-columns: 36px minmax(0, 2.2fr) minmax(0, 1fr) minmax(136px, 1fr) minmax(92px, auto);
     column-gap: 26px;
   }
 

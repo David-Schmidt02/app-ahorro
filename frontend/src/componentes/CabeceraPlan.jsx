@@ -15,7 +15,7 @@ export default function CabeceraPlan() {
           <Icono nombre="repetir" tamano={18} /> Fijos
         </NavLink>
         <NavLink to="/plan/cupos" className="pestana">
-          <Icono nombre="calendario" tamano={18} /> Cupos
+          <Icono nombre="calendario" tamano={18} /> Topes
         </NavLink>
       </nav>
     </header>

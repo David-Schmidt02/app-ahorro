@@ -15,7 +15,7 @@ import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
 import { useRitmo } from '../estado/useRitmo';
 import { api } from '../lib/api';
-import { cuandoVence, diaCorto, diasHasta, mesActual, nombreMesSolo, sumarMeses } from '../lib/fechas';
+import { cuandoVence, diaCorto, diasHasta, mesActual } from '../lib/fechas';
 import { dinero, tituloVencimiento } from '../lib/formato';
 import { indicadoresDelMes } from '../lib/indicadores';
 
@@ -51,7 +51,7 @@ function Titular({ resumen, esActual, ritmo, onRitmo }) {
         </p>
       ) : (
         <p className="titular__nota">
-          <Link to="/ajustes">Definí un objetivo de ahorro mensual</Link> para seguirlo acá.
+          <Link to="/plan/resumen?objetivo=1">Definí un objetivo de ahorro mensual</Link> para seguirlo acá.
         </p>
       )}
     </div>
@@ -105,10 +105,16 @@ function Vencimiento({ v }) {
   );
 }
 
-function Pendientes({ vencimientos }) {
+// En el mes en curso se ve lo vencido y lo de los próximos días; el resto del mes queda a un toque (y en Calendario)
+const DIAS_CERCANOS = 7;
+
+function Pendientes({ vencimientos, esActual }) {
   const [verPagados, setVerPagados] = useState(false);
+  const [verTodos, setVerTodos] = useState(false);
   const pendientes = vencimientos.filter((v) => !v.pagado);
   const pagados = vencimientos.filter((v) => v.pagado);
+  const masAdelante = esActual ? pendientes.filter((v) => diasHasta(v.fecha) > DIAS_CERCANOS) : [];
+  const visibles = verTodos ? pendientes : pendientes.filter((v) => !masAdelante.includes(v));
   if (!vencimientos.length) return null;
 
   return (
@@ -130,11 +136,17 @@ function Pendientes({ vencimientos }) {
         )}
       </header>
       {pendientes.length === 0 && <p className="tenue">Todo lo programado para este mes ya está registrado.</p>}
+      {pendientes.length > 0 && visibles.length === 0 && <p className="tenue">Nada vencido ni para los próximos {DIAS_CERCANOS} días.</p>}
       <ul className="renglones">
-        {pendientes.map((v) => (
+        {visibles.map((v) => (
           <Vencimiento key={v.programado_id} v={v} />
         ))}
       </ul>
+      {masAdelante.length > 0 && (
+        <button type="button" className="enlace-boton" onClick={() => setVerTodos((x) => !x)} aria-expanded={verTodos}>
+          {verTodos ? 'Ver solo los próximos días' : `Ver ${masAdelante.length} más adelante en el mes`}
+        </button>
+      )}
       {verPagados && (
         <ul className="renglones es-hecho">
           {pagados.map((v) => (
@@ -210,13 +222,8 @@ export default function Inicio() {
                 <Torta categorias={resumen.categorias} onElegir={(ids) => ids && navegar(`/movimientos?categoria=${ids.join(',')}`)} />
               </div>
               <div className="tablero__celda celda-pendientes tablero__celda--ancho" style={{ '--orden': 4, '--orden-escritorio': 6 }}>
-                <Pendientes vencimientos={resumen.vencimientos} />
+                <Pendientes vencimientos={resumen.vencimientos} esActual={esActual} />
               </div>
-              {resumen.gastos_mes_anterior > 0 && (
-                <p className="pie tablero__celda--ancho" style={{ '--orden': 7, '--orden-escritorio': 7 }}>
-                  En {nombreMesSolo(sumarMeses(mes, -1))} gastaron {dinero(resumen.gastos_mes_anterior)}.
-                </p>
-              )}
             </div>
           </div>
         )}

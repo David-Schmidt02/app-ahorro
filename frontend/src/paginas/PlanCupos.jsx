@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import CampoMonto from '../componentes/CampoMonto';
-import Cupos from '../componentes/Cupos';
 import Estado from '../componentes/Estado';
 import Filtros, { GrupoFiltro } from '../componentes/Filtros';
 import Hoja from '../componentes/Hoja';
@@ -144,16 +144,30 @@ function Semanas({ datos }) {
   );
 }
 
-function FormCupo({ categoria, categorias, onListo }) {
+const PERIODOS = [
+  { valor: 'semana', nombre: 'Cupo por semana', etiqueta: 'Por semana', campo: 'cupo_semanal' },
+  { valor: 'mes', nombre: 'Presupuesto por mes', etiqueta: 'Por mes', campo: 'presupuesto' },
+];
+
+const topeDe = (c) =>
+  c.cupo_semanal != null ? { periodo: 'semana', monto: c.cupo_semanal } : c.presupuesto ? { periodo: 'mes', monto: c.presupuesto } : null;
+
+/** El tope de una categoría: un cupo por semana (lo que sobra va al ahorro) o un presupuesto por mes. */
+function FormTope({ categoria, categorias, onListo }) {
   const { refrescar, avisar } = useApp();
+  const actual = categoria && topeDe(categoria);
   const [categoriaId, setCategoriaId] = useState(categoria?.id ?? null);
-  const [monto, setMonto] = useState(montoATexto(categoria?.cupo_semanal));
+  const [periodo, setPeriodo] = useState(actual?.periodo ?? 'semana');
+  const [monto, setMonto] = useState(montoATexto(actual?.monto));
   const [error, setError] = useState(null);
   const elegida = categoria ?? categorias.find((c) => c.id === categoriaId);
+  const datosPeriodo = PERIODOS.find((p) => p.valor === periodo);
 
-  const guardar = async (cupo, mensaje) => {
+  const guardar = async (valor, mensaje) => {
+    // El presupuesto va primero: el backend no deja que una categoría tenga los dos topes
+    const cuerpo = { presupuesto: periodo === 'mes' ? valor : null, cupo_semanal: periodo === 'semana' ? valor : null };
     try {
-      await api(`/categorias/${elegida.id}`, { method: 'PATCH', body: { cupo_semanal: cupo, presupuesto: null } });
+      await api(`/categorias/${elegida.id}`, { method: 'PATCH', body: cuerpo });
       refrescar();
       avisar(mensaje);
       onListo();
@@ -166,109 +180,131 @@ function FormCupo({ categoria, categorias, onListo }) {
     e.preventDefault();
     if (!elegida) return setError('Elegí una categoría');
     const valor = parsearMonto(monto);
-    if (!valor) return setError('Poné cuánto por semana');
-    return guardar(valor, 'Cupo guardado');
+    if (!valor) return setError(`Poné cuánto ${periodo === 'semana' ? 'por semana' : 'por mes'}`);
+    return guardar(valor, 'Tope guardado');
   };
 
   return (
     <form className="formulario" onSubmit={enviar}>
       {!categoria && <SelectorCategoria categorias={categorias} valor={categoriaId} onCambio={setCategoriaId} />}
-      <CampoMonto id="cupo" etiqueta="Por semana" valor={monto} onCambio={setMonto} moneda="ARS" autoFocus={Boolean(categoria)} />
-      {elegida?.presupuesto ? <p className="tenue">Reemplaza el presupuesto mensual de {dinero(elegida.presupuesto)}.</p> : null}
+      <div className="segmentado segmentado--chico segmentado--ancho" role="group" aria-label="Tipo de tope">
+        {PERIODOS.map((p) => (
+          <button key={p.valor} type="button" aria-pressed={periodo === p.valor} onClick={() => setPeriodo(p.valor)}>
+            {p.nombre}
+          </button>
+        ))}
+      </div>
+      <CampoMonto id="tope" etiqueta={datosPeriodo.etiqueta} valor={monto} onCambio={setMonto} moneda="ARS" autoFocus={Boolean(categoria)} />
+      <p className="tenue">
+        {periodo === 'semana'
+          ? 'Si se pasan, se descuenta de la semana siguiente. Lo que sobra de cada semana va al ahorro.'
+          : 'Un tope para todo el mes, con los fijos de la categoría incluidos.'}
+      </p>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       <div className="acciones">
-        {categoria && (
-          <button type="button" className="boton boton--peligro" onClick={() => guardar(null, 'Cupo quitado')}>
-            <Icono nombre="borrar" tamano={18} /> Quitar cupo
+        {actual && (
+          <button type="button" className="boton boton--peligro" onClick={() => guardar(null, 'Tope quitado')}>
+            <Icono nombre="borrar" tamano={18} /> Quitar tope
           </button>
         )}
         <button type="submit" className="boton boton--principal">
-          {categoria ? 'Guardar' : 'Agregar cupo'}
+          {actual ? 'Guardar' : 'Agregar tope'}
         </button>
       </div>
     </form>
   );
 }
 
-function ListaCupos({ categorias, onEditar, onNuevo }) {
+function ListaTopes({ categorias, onEditar, onNuevo }) {
   return (
     <section className="tarjeta">
       <header className="tarjeta__cabecera">
-        <h2 className="tarjeta__titulo">Cupos</h2>
+        <h2 className="tarjeta__titulo">Topes</h2>
         <button type="button" className="boton boton--chico" onClick={onNuevo}>
           <Icono nombre="mas" tamano={16} grosor={2.4} /> Agregar
         </button>
       </header>
       <ul className="renglones">
-        {categorias.map((c) => (
-          <li key={c.id}>
-            <button type="button" className="renglon renglon--boton" onClick={() => onEditar(c)}>
-              <IconoCategoria icono={c.icono} color={c.color} />
-              <span className="renglon__texto">
-                <span className="renglon__titulo">{c.nombre}</span>
-              </span>
-              <span className="importe">{dinero(c.cupo_semanal)} por semana</span>
-              <Icono nombre="editar" tamano={18} className="renglon__accion" />
-            </button>
-          </li>
-        ))}
+        {categorias.map((c) => {
+          const tope = topeDe(c);
+          return (
+            <li key={c.id}>
+              <button type="button" className="renglon renglon--boton" onClick={() => onEditar(c)}>
+                <IconoCategoria icono={c.icono} color={c.color} />
+                <span className="renglon__texto">
+                  <span className="renglon__titulo">{c.nombre}</span>
+                  <span className="renglon__detalle">{tope.periodo === 'semana' ? 'Cupo semanal' : 'Presupuesto mensual'}</span>
+                </span>
+                <span className="importe">
+                  {dinero(tope.monto)} por {tope.periodo}
+                </span>
+                <Icono nombre="editar" tamano={18} className="renglon__accion" />
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
 }
 
-/** La semana en curso con la forma de la tarjeta de Inicio. */
-function semanaActual(datos) {
-  const i = datos.semanas.findIndex((s) => s.estado === 'actual');
-  if (i < 0) return null;
-  const { desde, hasta } = datos.semanas[i];
-  return { desde, hasta, cupos: datos.cupos.map((c) => ({ categoria: c.categoria, cupo_semanal: c.cupo_semanal, ...c.semanas[i] })) };
-}
-
-/** Plan › Cupos: la plata por semana de cada categoría, cómo viene cada semana del mes y lo que aportan al ahorro. */
+/**
+ * Plan › Topes: los cupos por semana y los presupuestos por mes, cómo viene cada semana del mes y lo que aportan
+ * al ahorro. Es el único lugar donde se ponen los topes; `?agregar=<id>` abre el formulario con esa categoría.
+ */
 export default function PlanCupos() {
   const { mes } = useApp();
   const { datos, error, reintentar } = useApi(`/cupos?mes=${mes}`);
   const { datos: categorias } = useApi('/categorias');
+  const [parametros, setParametros] = useSearchParams();
   const [hoja, setHoja] = useState(null);
-  const deGasto = (categorias ?? []).filter((c) => c.tipo === 'gasto');
-  const conCupo = deGasto.filter((c) => c.cupo_semanal != null);
-  const sinCupo = deGasto.filter((c) => c.cupo_semanal == null);
+  const deGasto = (categorias ?? []).filter((c) => c.tipo === 'gasto' && c.activa);
+  const conTope = deGasto.filter((c) => topeDe(c));
+  const sinTope = deGasto.filter((c) => !topeDe(c));
   const nuevo = () => setHoja({ id: Date.now() });
   const editar = (c) => setHoja({ id: c.id, categoria: c });
+
+  // Desde «Fuera del plan» se llega con la categoría elegida: la hoja queda abierta hasta que se cierre
+  const pedida = categorias?.find((c) => c.id === Number(parametros.get('agregar')));
+  const abierta = hoja ?? (pedida ? { id: pedida.id, categoria: pedida } : null);
+  const cerrar = () => {
+    setHoja(null);
+    if (pedida) setParametros({}, { replace: true });
+  };
 
   return (
     <>
       <CabeceraPlan />
       <Estado datos={datos} error={error} reintentar={reintentar}>
-        {datos?.cupos.length === 0 ? (
+        {datos && conTope.length === 0 ? (
           <div className="tarjeta vacio">
-            <p>Pongan un cupo por semana a lo que compran seguido, como el súper o las salidas.</p>
+            <p>Pongan un tope a lo que compran seguido: un cupo por semana, como el súper o las salidas, o un presupuesto por mes.</p>
             <button type="button" className="boton boton--principal" onClick={nuevo}>
-              Agregar un cupo
+              Agregar un tope
             </button>
           </div>
         ) : (
           datos && (
             <div className="dos-columnas dos-columnas--parejas pantalla">
               <div className="pila">
-                <Aporte datos={datos} />
-                <Cupos cupos={semanaActual(datos)} />
+                {datos.cupos.length > 0 && <Aporte datos={datos} />}
+                <ListaTopes categorias={conTope} onEditar={editar} onNuevo={nuevo} />
               </div>
-              <div className="pila">
-                <Semanas datos={datos} />
-                <ListaCupos categorias={conCupo} onEditar={editar} onNuevo={nuevo} />
-              </div>
+              {datos.cupos.length > 0 && (
+                <div className="pila">
+                  <Semanas datos={datos} />
+                </div>
+              )}
             </div>
           )
         )}
       </Estado>
-      <Hoja titulo={hoja?.categoria ? `Cupo de ${hoja.categoria.nombre}` : 'Nuevo cupo'} abierta={Boolean(hoja)} onCerrar={() => setHoja(null)}>
-        {hoja && <FormCupo key={hoja.id} categoria={hoja.categoria} categorias={sinCupo} onListo={() => setHoja(null)} />}
+      <Hoja titulo={abierta?.categoria ? `Tope de ${abierta.categoria.nombre}` : 'Nuevo tope'} abierta={Boolean(abierta)} onCerrar={cerrar}>
+        {abierta && <FormTope key={abierta.id} categoria={abierta.categoria} categorias={sinTope} onListo={cerrar} />}
       </Hoja>
     </>
   );
