@@ -2570,6 +2570,11 @@ path.anillo {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* En Resumen las tarjetas de a pares van a la misma altura */
+  .plan-resumen .dos-columnas {
+    align-items: stretch;
+  }
+
   .tablero__columna {
     display: flex;
     flex-direction: column;
