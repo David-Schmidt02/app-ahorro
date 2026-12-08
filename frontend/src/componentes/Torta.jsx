@@ -100,9 +100,8 @@ function Presupuesto({ f, avance }) {
 
 /**
  * Reparto del gasto del mes por categoría, con presupuesto y pendientes de cada una.
- * `compacta`: torta chica al lado de la lista y sin presupuestos (para el celular, arriba de la libreta).
  */
-export default function Torta({ categorias, titulo = 'En qué se va la plata', elegida = null, onElegir = null, compacta = false }) {
+export default function Torta({ categorias, titulo = 'En qué se va la plata', elegida = null, onElegir = null }) {
   const [activa, setActiva] = useState(null);
   const [todas, setTodas] = useState(false);
   const avance = avanceDelMes(useApp().mes);
@@ -131,7 +130,7 @@ export default function Torta({ categorias, titulo = 'En qué se va la plata', e
           </button>
         )}
       </header>
-      <div className={`grafico-torta__cuerpo${compacta ? ' grafico-torta__cuerpo--compacto' : ''}`}>
+      <div className="grafico-torta__cuerpo">
         {total > 0 && (
           <svg
             viewBox={`0 0 ${LADO} ${LADO}`}
@@ -169,11 +168,11 @@ export default function Torta({ categorias, titulo = 'En qué se va la plata', e
           {filas.map((f) => (
             <li
               key={f.clave}
-              className={`torta-fila${compacta ? ' torta-fila--compacta' : ''}${activa === f.clave || elegida === f.clave ? ' es-activa' : ''}`}
+              className={`torta-fila${activa === f.clave || elegida === f.clave ? ' es-activa' : ''}`}
               onPointerEnter={() => setActiva(f.clave)}
               onPointerLeave={() => setActiva(null)}
             >
-              {!compacta && <span className="muestra" style={{ background: colorDe(f) }} aria-hidden="true" />}
+              <span className="muestra" style={{ background: colorDe(f) }} aria-hidden="true" />
               {f.categoria ? (
                 <IconoCategoria icono={f.categoria.icono} color={f.categoria.color} tamano="chico" />
               ) : (
@@ -193,9 +192,9 @@ export default function Torta({ categorias, titulo = 'En qué se va la plata', e
               ) : (
                 <span className="torta-fila__nombre">{nombreDe(f)}</span>
               )}
-              {!compacta && <span className="torta-fila__parte">{total ? porcentaje.format(f.valor / total) : '—'}</span>}
+              <span className="torta-fila__parte">{total ? porcentaje.format(f.valor / total) : '—'}</span>
               <span className="importe">{dinero(f.valor)}</span>
-              {!compacta && <Presupuesto f={f} avance={avance} />}
+              <Presupuesto f={f} avance={avance} />
             </li>
           ))}
         </ul>

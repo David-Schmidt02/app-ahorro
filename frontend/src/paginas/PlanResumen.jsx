@@ -51,7 +51,7 @@ function Kpis({ datos }) {
             : [
                 { texto: `${enCurso ? 'A este ritmo gastan' : 'Gastaron'} ${dinero(datos.gasto_proyectado)}.` },
                 diferencia !== 0 && {
-                  texto: `${dinero(Math.abs(diferencia))} ${diferencia < 0 ? 'menos' : 'más'} que el plan.`,
+                  texto: `${enCurso ? 'Ahorrarían' : 'Ahorraron'} ${dinero(Math.abs(diferencia))} ${diferencia < 0 ? 'menos' : 'más'} que con el plan.`,
                   clase: diferencia < 0 ? 'es-alerta' : 'es-bien',
                 },
               ]
@@ -96,7 +96,7 @@ function PlanContraGastado({ datos }) {
         exceso={{ serie: 'gastado', limite: 'plan' }}
         descripcion={`Lo gastado en ${nombreMesSolo(datos.mes)}, acumulado día a día, contra el plan${conProyeccion ? ', con la proyección desde hoy' : ''}.`}
       />
-      <p className="tenue pie-grafico">Acumulado del mes{conProyeccion ? '; desde hoy, la proyección a este ritmo' : ''}.</p>
+      <p className="tenue pie-grafico">Acumulado del mes{conProyeccion ? '; desde mañana, la proyección: los fijos que faltan y el ritmo de gasto de las últimas 4 semanas' : ''}.</p>
       <Tabla puntos={puntos} series={SERIES} rotulo="Día" />
     </section>
   );
