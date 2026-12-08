@@ -449,15 +449,26 @@ a {
   width: 100%;
 }
 
-.enlace-boton {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--birome);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
+/* Para acciones dentro de una fila o al lado de un dato: el mismo botón, más bajo */
+.boton--mini {
+  align-self: flex-start;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+/* Un botón suelto en una tarjeta va del ancho de su texto, no de la tarjeta */
+.boton--suelto {
+  align-self: flex-start;
+}
+
+/* Un texto con su botón al lado (o abajo, si no entra) */
+.con-accion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-3);
 }
 
 /* ---------- Tarjeta: el único contenedor con fondo de hoja ---------- */
@@ -774,10 +785,6 @@ a {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--espacio-2) var(--espacio-4);
-}
-
-.enlace-chico {
-  font-size: 13px;
 }
 
 .cambio__barra.es-suba {

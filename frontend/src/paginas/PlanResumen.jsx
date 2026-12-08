@@ -269,7 +269,7 @@ const MAXIMO_FUERA = 6;
  * proyecta hasta fin de mes. Cada una lleva a Plan › Topes para ponerle un tope.
  */
 function FueraDelPlan({ mes, ritmo }) {
-  const { datos: resumen } = useApi(`/resumen?mes=${mes}&ritmo=${ritmo}`);
+  const { datos: resumen } = useApi(`/resumen?mes=${mes}&ritmo=${ritmo}`, { conserva: mes });
   if (!resumen) return null;
   const filas = resumen.categorias
     .filter((c) => c.cupo_semanal == null && !c.presupuesto && c.gastado - c.gastado_programado > 0)
@@ -306,7 +306,7 @@ function FueraDelPlan({ mes, ritmo }) {
                 <IconoCategoria icono={f.categoria.icono} color={f.categoria.color} />
                 <span className="cambio__texto">
                   <span>{f.categoria.nombre}</span>
-                  <Link className="enlace-chico" to={`/plan/cupos?agregar=${f.categoria.id}`}>
+                  <Link className="boton boton--mini" to={`/plan/cupos?agregar=${f.categoria.id}`}>
                     Ponerle tope
                   </Link>
                 </span>
@@ -328,7 +328,7 @@ function FueraDelPlan({ mes, ritmo }) {
 export default function PlanResumen() {
   const { mes } = useApp();
   const [ritmo, setRitmo] = useRitmo();
-  const { datos, error, reintentar } = useApi(`/plan?mes=${mes}&ritmo=${ritmo}`);
+  const { datos, error, reintentar } = useApi(`/plan?mes=${mes}&ritmo=${ritmo}`, { conserva: mes });
   // El objetivo se edita acá, junto a lo que lo usa; `?objetivo=1` (desde Inicio) abre el formulario
   const [parametros, setParametros] = useSearchParams();
   const [editando, setEditando] = useState(false);

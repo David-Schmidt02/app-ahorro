@@ -70,7 +70,9 @@ export default function Cupos({ cupos, conEnlace = false }) {
           {conEnlace && (
             <>
               {' · '}
-              <Link to="/plan/cupos">Ver el mes</Link>
+              <Link to="/plan/cupos" className="boton boton--mini">
+                Ver el mes
+              </Link>
             </>
           )}
         </span>

@@ -73,9 +73,9 @@ export default function Ingreso() {
           </button>
         </form>
         {registroAbierto && (
-          <p className="tenue">
-            {esRegistro ? '¿Ya tenés cuenta? ' : '¿Primera vez? '}
-            <button type="button" className="enlace-boton" onClick={() => setModo(esRegistro ? 'ingresar' : 'registro')}>
+          <p className="tenue con-accion">
+            {esRegistro ? '¿Ya tenés cuenta?' : '¿Primera vez?'}
+            <button type="button" className="boton boton--chico" onClick={() => setModo(esRegistro ? 'ingresar' : 'registro')}>
               {esRegistro ? 'Ingresá' : 'Creá tu cuenta'}
             </button>
           </p>
