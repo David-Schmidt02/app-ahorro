@@ -661,37 +661,6 @@ a {
   background: var(--renglon);
 }
 
-.cifras {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--espacio-2);
-  margin: 0;
-}
-
-.tarjeta--mes .barra-mes {
-  margin-block: auto;
-}
-
-.tarjeta--mes .cifras {
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid var(--renglon);
-}
-
-.cifras dt {
-  font-size: 13px;
-  color: var(--tinta-3);
-}
-
-/* La letra se achica con la tarjeta en lugar de partir el monto */
-.cifras dd {
-  margin: 0;
-  font-family: var(--f-num);
-  font-size: clamp(12px, 4.4cqi, 15px);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* ---------- Qué cambió contra el mes anterior ---------- */
 
 .cambios {
@@ -773,36 +742,252 @@ a {
   }
 }
 
-/* ---------- Lo prescindible del mes ---------- */
+/* ---------- Medidor de ahorro (zonas contra el objetivo) ---------- */
 
-.prescindible {
+.medidor {
+  --color: var(--ambar);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
+  gap: 14px;
 }
 
-.prescindible__cifra strong {
-  font-family: var(--f-num);
+.medidor--sin-ahorro {
+  --color: var(--margen);
+}
+
+.medidor--cumplen {
+  --color: var(--verde);
+}
+
+.medidor__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.medidor__icono {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid color-mix(in srgb, var(--color) 40%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color) 14%, transparent);
+  color: var(--color);
+}
+
+.medidor__estado {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color);
+}
+
+.medidor__valor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.medidor__valor strong {
+  font-family: var(--f-display);
+  font-size: clamp(26px, 9cqi, 36px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
-.prescindible__barra {
-  height: 8px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--serie-gastos) 22%, transparent);
-  overflow: hidden;
+.medidor__valor strong.es-negativo {
+  color: var(--margen);
 }
 
-.prescindible__barra > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--serie-prescindible);
-}
-
-.prescindible__nota {
+.medidor__chip {
+  padding: 2px 10px;
+  border: 1px solid color-mix(in srgb, var(--color) 40%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color) 12%, transparent);
+  color: var(--color);
   font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.medidor__pista {
+  position: relative;
+  display: flex;
+  height: 24px;
+  overflow: visible;
+}
+
+.medidor__zona {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.medidor__zona:first-child {
+  border-radius: 7px 0 0 7px;
+}
+
+.medidor__zona:nth-last-child(2) {
+  border-radius: 0 7px 7px 0;
+}
+
+.medidor__zona--sin-ahorro {
+  background: color-mix(in srgb, var(--margen) 22%, transparent);
+  color: var(--margen);
+}
+
+.medidor__zona--abajo {
+  background: color-mix(in srgb, var(--ambar) 22%, transparent);
+  color: var(--ambar-texto);
+}
+
+.medidor__zona--cumplen {
+  background: color-mix(in srgb, var(--verde) 22%, transparent);
+  color: var(--verde);
+}
+
+/* La marca: una pastilla blanca con borde, como la aguja del medidor */
+.medidor__marca {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 8px;
+  margin-left: -4px;
+  border: 2px solid var(--tinta);
+  border-radius: 4px;
+  background: var(--hoja);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+}
+
+/* ---------- Indicadores del mes (tarjetitas con ícono) ---------- */
+
+/* La caja es el contenedor: las tarjetitas se acomodan al lugar que tienen, dentro o fuera de una tarjeta */
+.indicadores-caja {
+  container-type: inline-size;
+}
+
+.tarjeta--mes .indicadores-caja {
+  margin-top: auto;
+}
+
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+/* En la tarjeta angosta del celular el monto necesita el lugar del ícono */
+@container (max-width: 440px) {
+  .indicador .indicador__icono {
+    display: none;
+  }
+}
+
+.indicadores[data-cantidad='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Con lugar, las cuatro en una fila */
+@container (min-width: 760px) {
+  .indicadores {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.indicador {
+  --color: var(--serie-gastos);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--color) 28%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color) 7%, var(--hoja));
+}
+
+.indicador--ingreso {
+  --color: var(--serie-ingresos);
+}
+
+.indicador--ahorro {
+  --color: var(--serie-ahorro);
+}
+
+.indicador--prescindible {
+  --color: var(--serie-prescindible);
+}
+
+.indicador--neutro {
+  --color: var(--tinta-3);
+}
+
+.indicador--alerta {
+  --color: var(--margen);
+}
+
+.indicador__icono {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color) 16%, transparent);
+  color: var(--color);
+}
+
+.indicador__texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.indicador dt {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tinta-2);
+}
+
+.indicador dd {
+  margin: 0;
+  font-family: var(--f-num);
+  font-size: clamp(15px, 4.4cqi, 17px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.indicador dd.es-alerta {
+  color: var(--margen);
+}
+
+.indicador .indicador__nota {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--tinta-2);
+  white-space: normal;
+}
+
+.indicador__nota strong {
+  color: var(--color);
 }
 
 /* ---------- Cierre del mes ---------- */
@@ -2095,28 +2280,73 @@ path.anillo {
   stroke: none;
 }
 
-.grafico-torta__reparto {
+.torta-fila__barra {
+  grid-column: 3 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--renglon);
+}
+
+.torta-fila__barra > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+/* Necesario y prescindible, debajo de la torta */
+.reparto {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 14px;
-  font-size: 13px;
-  color: var(--tinta-2);
+  flex-direction: column;
+  gap: 10px;
+  margin: var(--espacio-3) 0 0;
+  padding: var(--espacio-3) var(--espacio-2) 0;
+  border-top: 1px solid var(--renglon);
+  list-style: none;
+  font-size: 14px;
 }
 
-.grafico-torta__reparto > span {
-  display: inline-flex;
+.reparto__fila {
+  --color: var(--tinta-3);
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto 44px;
   align-items: center;
-  gap: 6px;
-  white-space: nowrap;
+  column-gap: var(--espacio-2);
+  row-gap: 6px;
 }
 
-.grafico-torta__reparto .muestra {
+.reparto__fila--prescindible {
+  --color: var(--serie-prescindible);
+}
+
+.reparto__punto {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: 50%;
+  background: var(--color);
 }
 
+.reparto__parte {
+  color: var(--color);
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.reparto__barra {
+  grid-column: 2 / -1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--renglon);
+}
+
+.reparto__barra > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color);
+}
 
 /* ---------- Filtros en hoja (celular) ---------- */
 
@@ -2680,12 +2910,6 @@ path.anillo {
 }
 
 /* ---------- Plan › Cupos ---------- */
-
-.cupos-cifras {
-  margin-top: var(--espacio-3);
-  padding-top: var(--espacio-3);
-  border-top: 1px solid var(--renglon);
-}
 
 .semanas-cupo {
   display: flex;

@@ -7,6 +7,7 @@ import Cupos from '../componentes/Cupos';
 import Estado from '../componentes/Estado';
 import Evolucion from '../componentes/Evolucion';
 import Icono, { IconoCategoria } from '../componentes/Icono';
+import Indicadores from '../componentes/Indicadores';
 import SelectorMes from '../componentes/SelectorMes';
 import Torta from '../componentes/Torta';
 import { useApp } from '../estado/contextos';
@@ -14,6 +15,7 @@ import { useApi } from '../estado/useApi';
 import { api } from '../lib/api';
 import { cuandoVence, diaCorto, diasHasta, mesActual, nombreMesSolo, sumarMeses } from '../lib/fechas';
 import { dinero, tituloVencimiento } from '../lib/formato';
+import { indicadoresDelMes } from '../lib/indicadores';
 
 function rotuloTitular(resumen, esActual) {
   if (!esActual && !resumen.reservado_cupos) return 'Al cierre del mes quedan';
@@ -47,32 +49,6 @@ function Titular({ resumen, esActual }) {
       ) : (
         <p className="titular__nota">
           <Link to="/ajustes">Definí un objetivo de ahorro mensual</Link> para seguirlo acá.
-        </p>
-      )}
-    </div>
-  );
-}
-
-const porcentaje = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 0 });
-
-/** Cuánto del gasto del mes fue prescindible (salidas, ropa, gustos), contra el mes anterior. */
-function Prescindible({ resumen, mes }) {
-  const { gastos, gastos_prescindibles: monto, gastos_mes_anterior: gastosAntes, gastos_prescindibles_mes_anterior: montoAntes } = resumen;
-  const hayMarcadas = resumen.categorias.some((c) => c.prescindible) || montoAntes > 0;
-  if (!hayMarcadas || gastos === 0) return null;
-  const parte = monto / gastos;
-  const parteAntes = gastosAntes ? montoAntes / gastosAntes : null;
-  return (
-    <div className="prescindible">
-      <p className="prescindible__cifra">
-        <span>Prescindible</span> <strong>{dinero(monto)}</strong> <span className="tenue">· {porcentaje.format(parte)} de lo gastado</span>
-      </p>
-      <div className="prescindible__barra" role="img" aria-label={`${porcentaje.format(parte)} de lo gastado fue prescindible`}>
-        <span style={{ width: `${Math.min(parte, 1) * 100}%` }} />
-      </div>
-      {parteAntes !== null && montoAntes > 0 && (
-        <p className="tenue prescindible__nota">
-          En {nombreMesSolo(sumarMeses(mes, -1))} fue {porcentaje.format(parteAntes)} ({dinero(montoAntes)}).
         </p>
       )}
     </div>
@@ -210,21 +186,7 @@ export default function Inicio() {
               <section className="tarjeta tarjeta--mes" style={{ '--orden': 1, '--orden-escritorio': 1 }}>
                 <Titular resumen={resumen} esActual={esActual} />
                 <BarraMes resumen={resumen} />
-                <Prescindible resumen={resumen} mes={mes} />
-                <dl className="cifras">
-                  <div>
-                    <dt>Entró</dt>
-                    <dd className="es-ingreso">{dinero(resumen.ingresos)}</dd>
-                  </div>
-                  <div>
-                    <dt>Salió</dt>
-                    <dd>{dinero(resumen.gastos)}</dd>
-                  </div>
-                  <div>
-                    <dt>Ahorrado</dt>
-                    <dd className={resumen.ahorro < 0 ? 'es-alerta' : ''}>{dinero(resumen.ahorro)}</dd>
-                  </div>
-                </dl>
+                <Indicadores items={indicadoresDelMes(resumen, mes)} />
               </section>
               <div
                 className={`tablero__celda celda-cupos ${pocosCupos ? 'tablero__celda--media' : 'tablero__celda--ancho'}`}
@@ -241,7 +203,7 @@ export default function Inicio() {
                 <CierreMes />
               </div>
               <div className="tablero__celda celda-torta" style={{ '--orden': 5, '--orden-escritorio': 2 }}>
-                <Torta categorias={resumen.categorias} onElegir={(id) => id && navegar(`/movimientos?categoria=${id}`)} />
+                <Torta categorias={resumen.categorias} onElegir={(ids) => ids && navegar(`/movimientos?categoria=${ids.join(',')}`)} />
               </div>
               <div className="tablero__celda celda-pendientes tablero__celda--ancho" style={{ '--orden': 4, '--orden-escritorio': 6 }}>
                 <Pendientes vencimientos={resumen.vencimientos} />

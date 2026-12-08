@@ -3,6 +3,7 @@ import CabeceraPlan from '../componentes/CabeceraPlan';
 import Estado from '../componentes/Estado';
 import Grafico, { Leyenda, SelectorTipo, Tabla } from '../componentes/Grafico';
 import { IconoCategoria } from '../componentes/Icono';
+import Medidor from '../componentes/Medidor';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
 import { useRecordado } from '../estado/useRecordado';
@@ -22,11 +23,16 @@ const MAXIMO_CAMBIOS = 6;
 const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 const porcentaje = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 0 });
 
-function Kpi({ titulo, monto, notas }) {
+/** Un ahorro del mes: con objetivo, sobre el medidor de zonas; sin objetivo, el monto solo. */
+function Kpi({ titulo, monto, objetivo, notas }) {
   return (
     <section className="tarjeta kpi">
       <h2 className="kpi__titulo">{titulo}</h2>
-      <p className={`kpi__monto${monto < 0 ? ' es-negativo' : ''}`}>{monto === null ? '—' : dinero(monto)}</p>
+      {objetivo && monto !== null ? (
+        <Medidor valor={monto} objetivo={objetivo} />
+      ) : (
+        <p className={`kpi__monto${monto < 0 ? ' es-negativo' : ''}`}>{monto === null ? '—' : dinero(monto)}</p>
+      )}
       {notas.filter(Boolean).map((n) => (
         <p key={n.texto} className={`kpi__nota ${n.clase ?? 'tenue'}`}>
           {n.texto}
@@ -45,14 +51,13 @@ function Kpis({ datos }) {
       <Kpi
         titulo="Ahorro según el plan"
         monto={plan}
-        notas={[
-          { texto: `Ingresos ${dinero(datos.ingresos)} menos el plan de ${dinero(datos.gasto_plan)}.` },
-          objetivo && { texto: plan >= objetivo ? 'Alcanza el objetivo de ahorro.' : `${dinero(objetivo - plan)} abajo del objetivo.`, clase: plan >= objetivo ? 'es-bien' : 'es-alerta' },
-        ]}
+        objetivo={objetivo}
+        notas={[{ texto: `Ingresos ${dinero(datos.ingresos)} menos el plan de ${dinero(datos.gasto_plan)}.` }]}
       />
       <Kpi
         titulo={enCurso ? 'Ahorro proyectado' : 'Ahorro logrado'}
         monto={proyectado}
+        objetivo={objetivo}
         notas={
           proyectado === null
             ? [{ texto: 'Cuando empiece el mes se ve lo que van logrando.' }]

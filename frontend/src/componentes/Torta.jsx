@@ -17,6 +17,7 @@ const porcentaje = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFra
 
 const fila = (c) => ({
   clave: c.categoria.id,
+  ids: [c.categoria.id],
   categoria: c.categoria,
   valor: c.gastado,
   programado: c.gastado_programado,
@@ -31,6 +32,7 @@ function filasResto(resto) {
   const grupos = [resto.filter((c) => !c.prescindible), resto.filter((c) => c.prescindible)].filter((g) => g.length);
   return grupos.map((grupo) => ({
     clave: `resto-${grupo[0].prescindible ? 'prescindible' : 'necesario'}`,
+    ids: grupo.map((c) => c.categoria.id),
     categoria: null,
     nombre: grupos.length > 1 ? `+${grupo.length} ${grupo[0].prescindible ? 'prescindibles' : 'necesarias'}` : `Resto (${grupo.length})`,
     valor: grupo.reduce((suma, c) => suma + c.gastado, 0),
@@ -113,10 +115,33 @@ function Presupuesto({ f, avance }) {
   );
 }
 
+/** Lo gastado partido en necesario y prescindible, con la parte de cada uno. */
+function Reparto({ total, prescindible }) {
+  const filas = [
+    { clave: 'necesario', nombre: 'Necesario', monto: total - prescindible },
+    { clave: 'prescindible', nombre: 'Prescindible', monto: prescindible },
+  ];
+  return (
+    <ul className="reparto">
+      {filas.map((f) => (
+        <li key={f.clave} className={`reparto__fila reparto__fila--${f.clave}`}>
+          <span className="reparto__punto" aria-hidden="true" />
+          <span>{f.nombre}</span>
+          <strong className="importe">{dinero(f.monto)}</strong>
+          <span className="reparto__parte">{porcentaje.format(f.monto / total)}</span>
+          <span className="reparto__barra" aria-hidden="true">
+            <span style={{ width: `${(f.monto / total) * 100}%` }} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Reparto del gasto del mes por categoría, con presupuesto y pendientes de cada una.
  */
-export default function Torta({ categorias, titulo = 'En qué se va la plata', elegida = null, onElegir = null }) {
+export default function Torta({ categorias, titulo = 'En qué se va la plata', elegidas = [], onElegir = null }) {
   const [activa, setActiva] = useState(null);
   const [todas, setTodas] = useState(false);
   const avance = avanceDelMes(useApp().mes);
@@ -143,6 +168,9 @@ export default function Torta({ categorias, titulo = 'En qué se va la plata', e
         { clave: 'prescindible', desde: corte, hasta: 2 * Math.PI },
       ].filter((t) => t.hasta - t.desde > 0.001)
     : [];
+  // Una fila agrupada filtra por todas sus categorías; tocar la elegida de nuevo saca el filtro
+  const esElegida = (f) => elegidas.length > 0 && f.ids.every((id) => elegidas.includes(id));
+  const elegir = (f) => onElegir && onElegir(esElegida(f) && f.ids.length === elegidas.length ? null : f.ids);
   const puedeExpandir = todas || agrupadas > 0 || categorias.some((c) => c.gastado === 0 && (c.presupuesto || c.pendiente));
 
   return (
@@ -175,8 +203,8 @@ export default function Torta({ categorias, titulo = 'En qué se va la plata', e
                     d={arco(s.desde, s.hasta)}
                     fill={colorDe(s)}
                     className={activa && activa !== s.clave ? 'es-tenue' : ''}
-                    style={onElegir && s.categoria ? { cursor: 'pointer' } : undefined}
-                    onClick={() => onElegir && s.categoria && onElegir(elegida === s.clave ? null : s.clave)}
+                    style={onElegir ? { cursor: 'pointer' } : undefined}
+                    onClick={() => elegir(s)}
                     onPointerEnter={() => setActiva(s.clave)}
                     onPointerLeave={() => setActiva(null)}
                   />
@@ -208,23 +236,13 @@ export default function Torta({ categorias, titulo = 'En qué se va la plata', e
                 {enFoco ? nombreDe(enFoco) : 'gastado'}
               </text>
             </svg>
-            {conAnillo && (
-              <p className="grafico-torta__reparto">
-                <span>
-                  <span className="muestra anillo--necesario" aria-hidden="true" /> Necesario {porcentaje.format(1 - prescindible / total)}
-                </span>
-                <span>
-                  <span className="muestra anillo--prescindible" aria-hidden="true" /> Prescindible {porcentaje.format(prescindible / total)}
-                </span>
-              </p>
-            )}
           </div>
         )}
         <ul className="torta-filas">
           {filas.map((f) => (
             <li
               key={f.clave}
-              className={`torta-fila${activa === f.clave || elegida === f.clave ? ' es-activa' : ''}`}
+              className={`torta-fila${activa === f.clave || esElegida(f) ? ' es-activa' : ''}`}
               onPointerEnter={() => setActiva(f.clave)}
               onPointerLeave={() => setActiva(null)}
             >
@@ -236,13 +254,8 @@ export default function Torta({ categorias, titulo = 'En qué se va la plata', e
                   <Icono nombre="resto" tamano={14} />
                 </span>
               )}
-              {onElegir && f.categoria ? (
-                <button
-                  type="button"
-                  className="torta-fila__nombre torta-fila__filtro"
-                  aria-pressed={elegida === f.clave}
-                  onClick={() => onElegir(elegida === f.clave ? null : f.clave)}
-                >
+              {onElegir ? (
+                <button type="button" className="torta-fila__nombre torta-fila__filtro" aria-pressed={esElegida(f)} onClick={() => elegir(f)}>
                   {nombreDe(f)}
                 </button>
               ) : (
@@ -250,11 +263,17 @@ export default function Torta({ categorias, titulo = 'En qué se va la plata', e
               )}
               <span className="torta-fila__parte">{total ? porcentaje.format(f.valor / total) : '—'}</span>
               <span className="importe">{dinero(f.valor)}</span>
+              {!f.presupuesto && total > 0 && (
+                <span className="torta-fila__barra" aria-hidden="true">
+                  <span style={{ width: `${(f.valor / total) * 100}%`, background: colorDe(f) }} />
+                </span>
+              )}
               <Presupuesto f={f} avance={avance} />
             </li>
           ))}
         </ul>
       </div>
+      {conAnillo && <Reparto total={total} prescindible={prescindible} />}
     </section>
   );
 }
