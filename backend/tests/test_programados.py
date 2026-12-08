@@ -98,3 +98,63 @@ def test_solo_los_pagos_mensuales_van_en_cuotas(api):
               "monto": 1000, "frecuencia": "mensual", "dia": 5, "cuotas": 3},
     )
     assert cobro.status_code == 422
+
+
+def _ajustar(api, programado: dict, mes: str, **datos):
+    return api.put(f"/api/programados/{programado['id']}/meses/{mes}", json=datos)
+
+
+def test_cambiar_fecha_y_monto_solo_un_mes(api):
+    alquiler = _alquiler(api, dia=10)
+    assert _ajustar(api, alquiler, "2026-12", fecha="2026-12-11", monto=350000).status_code == 204
+
+    diciembre = _vencimientos(api, "2026-12")[0]
+    assert (diciembre["fecha"], diciembre["monto"], diciembre["ajustado"]) == ("2026-12-11", 350000, True)
+    assert (diciembre["fecha_habitual"], diciembre["monto_habitual"]) == ("2026-12-10", 450000)
+    # Los otros meses siguen igual
+    enero = _vencimientos(api, "2027-01")[0]
+    assert (enero["fecha"], enero["monto"], enero["ajustado"]) == ("2027-01-10", 450000, False)
+
+    # Al registrarlo, por defecto va con lo ajustado
+    pago = api.post(f"/api/programados/{alquiler['id']}/pagar", json={"mes": "2026-12"}).json()
+    assert (pago["fecha"], pago["monto"]) == ("2026-12-11", 350000)
+    assert _ajustar(api, alquiler, "2026-12", monto=1).status_code == 409
+
+
+def test_un_mes_que_no_se_paga_y_volver_atras(api):
+    alquiler = _alquiler(api, dia=10)
+    assert _ajustar(api, alquiler, "2026-12", omitido=True).status_code == 204
+    assert _vencimientos(api, "2026-12") == []
+    salteados = api.get("/api/resumen", params={"mes": "2026-12"}).json()["salteados"]
+    assert [s["nombre"] for s in salteados] == ["Alquiler"]
+    assert api.post(f"/api/programados/{alquiler['id']}/pagar", json={"mes": "2026-12"}).status_code == 422
+
+    # Sin nada, el mes vuelve a ser el de siempre
+    assert _ajustar(api, alquiler, "2026-12").status_code == 204
+    assert [v["nombre"] for v in _vencimientos(api, "2026-12")] == ["Alquiler"]
+
+
+def test_la_fecha_ajustada_tiene_que_ser_del_mismo_mes(api):
+    alquiler = _alquiler(api, dia=10)
+    assert _ajustar(api, alquiler, "2026-12", fecha="2027-01-02").status_code == 422
+
+
+def test_un_fijo_que_se_paga_algunos_meses_del_anio(api):
+    cuota = _alquiler(api, nombre="Colegio", dia=5, meses=[11, 3, 4, 5, 6, 7, 8, 9, 10, 3])
+    assert cuota["meses"] == [3, 4, 5, 6, 7, 8, 9, 10, 11]
+    assert [v["nombre"] for v in _vencimientos(api, "2026-11")] == ["Colegio"]
+    assert _vencimientos(api, "2026-12") == []
+    assert _vencimientos(api, "2027-02") == []
+
+    # Todos los meses es lo mismo que no elegir
+    todos = api.patch(f"/api/programados/{cuota['id']}", json={"meses": list(range(1, 13))}).json()
+    assert todos["meses"] is None
+    assert [v["nombre"] for v in _vencimientos(api, "2026-12")] == ["Colegio"]
+
+
+def test_una_compra_en_cuotas_no_elige_meses(api):
+    datos = {
+        "nombre": "Heladera", "tipo": "gasto", "categoria_id": categoria_id(api, "Casa"),
+        "monto": 100000, "frecuencia": "mensual", "dia": 5, "cuotas": 6, "meses": [3, 4],
+    }
+    assert api.post("/api/programados", json=datos).status_code == 422

@@ -1,6 +1,6 @@
 # Ahorro
 
-> **Versión** 2.10.0 · **Última actualización** 2026-12-08 · [Desarrollo, deploy e historial de versiones](docs/DESARROLLO.md)
+> **Versión** 2.11.0 · **Última actualización** 2026-12-08 · [Desarrollo, deploy e historial de versiones](docs/DESARROLLO.md)
 
 Libreta compartida de la casa para dos personas: gastos del día a día, ingresos, pagos fijos y en cuotas, calendario de vencimientos y un objetivo de ahorro mensual. La hice para usarla en pareja: la cargamos desde el celular en el momento y la miramos con calma en la compu.
 
@@ -31,7 +31,7 @@ Libreta compartida de la casa para dos personas: gastos del día a día, ingreso
 - **Movimientos**: la libreta del mes, por día; tocar un renglón lo edita o lo borra. Al costado, lo que salió y entró en la lista, cuántos movimientos son y el mismo filtro en el mes anterior (hasta el mismo día). En escritorio, la torta filtra por una o varias categorías, que quedan como chips; en el celular, el botón «Filtros» abre una hoja desde abajo con el tipo y la categoría (los gráficos y los cupos también llevan sus filtros a una hoja). La pestaña Categorías da de alta, edita (ícono entre más de 200, color, necesaria o prescindible), archiva o borra categorías.
 - **Plan › Topes**: el único lugar donde se ponen los topes: un cupo por semana (el súper, las salidas…) o un presupuesto por mes. Lo que se pasan una semana se descuenta de la siguiente; lo que sobra no se suma para gastar, va al ahorro. Vuelve a cero cada mes y lo que queda se resta de lo que les queda. Muestra cada semana del mes y cuánto aportan al objetivo de ahorro.
 - **Plan › Resumen**: cuánto ahorrarían si cumplen el plan del mes (fijos, cupos y presupuestos) y cuánto van a ahorrar (la misma cuenta que Inicio, con la semana típica de las últimas 4 semanas o 3 meses), con el plan contra lo gastado día a día y en rojo donde se pasan. Los dos ahorros van sobre un medidor contra el objetivo, que se cambia desde acá. Debajo, lo gastado fuera del plan (categorías sin tope, con un acceso para ponerles uno), las categorías que más cambiaron contra el mes anterior (hasta el mismo día y sin los fijos) y lo necesario y lo prescindible de los últimos 6 meses.
-- **Plan › Fijos**: alquiler, expensas, servicios, sueldos (todos los meses, un día dado), compras en cuotas y pagos únicos con fecha, con el mismo formulario que la carga y su estado en el mes elegido. Al registrarlos se carga el monto real.
+- **Plan › Fijos**: alquiler, expensas, servicios, sueldos (todos los meses, un día dado), compras en cuotas y pagos únicos con fecha, con el mismo formulario que la carga y su estado en el mes elegido. Un fijo puede pagarse solo algunos meses del año (una cuota de marzo a noviembre) y, desde su pendiente en Inicio, cambiar solo ese mes la fecha o el monto, o saltearse ese mes. Al registrarlos se carga el monto real.
 - **Calendario**: vencimientos del mes (a pagar, vencidos, a cobrar, registrados), eventos propios (cumpleaños y aniversarios anuales, salidas, recordatorios) y los de otros calendarios conectados. En escritorio cada día muestra sus nombres; debajo del día elegido, lo que viene en los próximos 7 días.
 - **Ajustes**: cotización del blue y copia de seguridad. El tema (claro, oscuro o el del sistema) y la cuenta están al pie de la barra lateral en escritorio y en Ajustes en el celular.
 

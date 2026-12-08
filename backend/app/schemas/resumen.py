@@ -70,6 +70,7 @@ class ResumenOut(BaseModel):
     gastos_prescindibles_mes_anterior: float
     categorias: list[CategoriaDelMes]
     vencimientos: list[VencimientoOut]
+    salteados: list[VencimientoOut] = Field(description="Fijos que ese mes no se pagan")
     cupos: CuposOut | None = Field(description="Solo en el mes en curso y si hay categorías con cupo")
 
 

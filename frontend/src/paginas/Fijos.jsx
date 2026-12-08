@@ -3,17 +3,19 @@ import Icono, { IconoCategoria } from '../componentes/Icono';
 import CabeceraPlan from '../componentes/CabeceraPlan';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
-import { diaCorto, diasHasta, nombreMes, nombreMesSolo } from '../lib/fechas';
+import { describirMeses, diaCorto, diasHasta, nombreMes, nombreMesSolo } from '../lib/fechas';
 import { dinero } from '../lib/formato';
 
 const ESTADOS = {
   pagado: { texto: 'Registrado', clase: 'es-bien' },
   pendiente: { texto: 'Pendiente', clase: '' },
   vencido: { texto: 'Vencido', clase: 'es-alerta' },
+  salteado: { texto: 'No se paga este mes', clase: 'tenue' },
 };
 
 /** Estado de este mes según los vencimientos: registrado, pendiente, vencido o sin vencimiento. */
-function estadoDelMes(programado, vencimientos) {
+function estadoDelMes(programado, vencimientos, salteados) {
+  if (salteados.has(programado.id)) return ESTADOS.salteado;
   const v = vencimientos.get(programado.id);
   if (!v) return null;
   if (v.pagado) return ESTADOS.pagado;
@@ -21,9 +23,13 @@ function estadoDelMes(programado, vencimientos) {
 }
 
 /** Estado de este mes; en las cuotas, con el número de cuota. */
-const textoEstado = (estado, v) => (v.cuotas ? `Cuota ${v.cuota}/${v.cuotas} · ${estado.texto}` : estado.texto);
+function textoEstado(estado, v) {
+  if (!v) return estado.texto;
+  const texto = `${estado.texto}${!v.pagado && v.ajustado ? ' · cambiado este mes' : ''}`;
+  return v.cuotas ? `Cuota ${v.cuota}/${v.cuotas} · ${texto}` : texto;
+}
 
-function Lista({ titulo, programados, vencimientos, mes, onElegir, onNuevo, cuando, llena = false }) {
+function Lista({ titulo, programados, vencimientos, salteados, mes, onElegir, onNuevo, cuando, llena = false }) {
   if (!programados.length && !onNuevo) return null;
   const total = programados.filter((p) => p.moneda === 'ARS').reduce((suma, p) => suma + p.monto, 0);
   return (
@@ -42,7 +48,7 @@ function Lista({ titulo, programados, vencimientos, mes, onElegir, onNuevo, cuan
       {programados.length === 0 && <p className="tenue">Todavía no hay ninguno.</p>}
       <ul className={`renglones${llena ? ' desplazable' : ''}`}>
         {programados.map((p) => {
-          const estado = estadoDelMes(p, vencimientos);
+          const estado = estadoDelMes(p, vencimientos, salteados);
           return (
             <li key={p.id}>
               <button type="button" className="renglon renglon--boton renglon--tabla" onClick={() => onElegir(p)}>
@@ -82,10 +88,12 @@ export default function Fijos() {
   const terminados = (programados ?? []).filter((p) => p.frecuencia === 'mensual' && !vigente(p));
   const { datos: delMes } = useApi(`/programados/vencimientos?mes=${mes}`);
   const vencimientos = new Map((delMes ?? []).map((v) => [v.programado_id, v]));
+  const { datos: deLado } = useApi(`/programados/salteados?mes=${mes}`);
+  const salteados = new Set((deLado ?? []).map((v) => v.programado_id));
   const elegir = (programado) => abrirCarga({ programado });
   const nuevo = (tipo = 'gasto') => abrirCarga({ modo: 'mensual', tipo });
-  const comunes = { vencimientos, mes, onElegir: elegir };
-  const mensual = (p) => `Todos los meses, día ${p.dia}`;
+  const comunes = { vencimientos, salteados, mes, onElegir: elegir };
+  const mensual = (p) => `${p.meses ? describirMeses(p.meses) : 'Todos los meses'}, día ${p.dia}`;
 
   return (
     <>

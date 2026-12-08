@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import Ayuda from '../componentes/Ayuda';
 import CabeceraPlan from '../componentes/CabeceraPlan';
 import Estado from '../componentes/Estado';
 import FormObjetivo from '../componentes/FormObjetivo';
 import Grafico, { Leyenda, SelectorTipo, Tabla } from '../componentes/Grafico';
 import Hoja from '../componentes/Hoja';
-import { IconoCategoria } from '../componentes/Icono';
+import Icono, { IconoCategoria } from '../componentes/Icono';
 import Medidor from '../componentes/Medidor';
 import SelectorRitmo from '../componentes/SelectorRitmo';
 import { useApp } from '../estado/contextos';
@@ -29,11 +30,14 @@ const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 const porcentaje = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 0 });
 
 /** Un ahorro del mes: con objetivo, sobre el medidor de zonas; sin objetivo, el monto solo. */
-function Kpi({ titulo, monto, objetivo, notas, accion = null }) {
+function Kpi({ titulo, ayuda, monto, objetivo, notas, accion = null }) {
   return (
     <section className="tarjeta kpi">
       <header className="kpi__cabecera">
-        <h2 className="kpi__titulo">{titulo}</h2>
+        <h2 className="kpi__titulo">
+          {titulo}
+          <Ayuda sobre={titulo.toLowerCase()}>{ayuda}</Ayuda>
+        </h2>
         {accion}
       </header>
       {objetivo && monto !== null ? (
@@ -58,17 +62,26 @@ function Kpis({ datos, ritmo, onRitmo, onObjetivo }) {
     <div className="kpis">
       <Kpi
         titulo="Ahorro según el plan"
+        ayuda="Lo que les quedaría si gastan exactamente lo planeado: los fijos, los cupos y los presupuestos. Lo que gasten en categorías sin tope no está en el plan."
         monto={plan}
         objetivo={objetivo}
         accion={
-          <button type="button" className="enlace-boton" onClick={onObjetivo}>
-            {objetivo ? `Objetivo ${dinero(objetivo)} · Cambiar` : 'Definir un objetivo'}
-          </button>
+          // Con el mismo marco que el selector del ritmo: las dos cabeceras miden lo mismo
+          <div className="segmentado segmentado--chico">
+            <button type="button" onClick={onObjetivo}>
+              <Icono nombre="editar" tamano={14} /> {objetivo ? `Objetivo ${dinero(objetivo)}` : 'Definir un objetivo'}
+            </button>
+          </div>
         }
         notas={[{ texto: `Ingresos ${dinero(datos.ingresos)} menos el plan de ${dinero(datos.gasto_plan)}.` }]}
       />
       <Kpi
         titulo={enCurso ? 'Ahorro proyectado' : 'Ahorro logrado'}
+        ayuda={
+          enCurso
+            ? 'Cómo cierran a este ritmo: lo cobrado y por cobrar, menos lo gastado, los fijos que faltan, lo que queda de los cupos y presupuestos, y la semana típica de lo que no tiene tope. Es el mismo número que el de Inicio.'
+            : 'Lo que entró menos lo que se gastó en el mes.'
+        }
         monto={proyectado}
         objetivo={objetivo}
         accion={enCurso && <SelectorRitmo ritmo={ritmo} onElegir={onRitmo} />}
@@ -103,7 +116,7 @@ function PlanContraGastado({ datos, ritmo }) {
   const conGasto = datos.dias.some((d) => d.gastado !== null);
 
   const pie = conProyeccion
-    ? `Acumulado del mes; desde mañana, la proyección: los fijos que faltan, lo que queda de los cupos y, en el resto, el ritmo de gasto de ${
+    ? `Acumulado del mes; desde mañana, la proyección: los fijos que faltan, lo que queda de los cupos y presupuestos y, en lo que no tiene tope, la semana típica de ${
         ritmo === 'meses' ? 'los últimos 3 meses' : 'las últimas 4 semanas'
       }.`
     : 'Acumulado del mes.';
@@ -269,7 +282,13 @@ function FueraDelPlan({ mes, ritmo }) {
   return (
     <section className="tarjeta">
       <header className="tarjeta__cabecera">
-        <h2 className="tarjeta__titulo">Fuera del plan</h2>
+        <h2 className="tarjeta__titulo">
+          Fuera del plan
+          <Ayuda sobre="fuera del plan">
+            Lo gastado en categorías sin cupo ni presupuesto, sin contar los fijos. El plan no lo ve; la proyección lo estima con la semana típica.
+            Con «Ponerle tope» pasa a ser parte del plan.
+          </Ayuda>
+        </h2>
         <span className="tenue">Sin cupo ni presupuesto, sin fijos</span>
       </header>
       {filas.length === 0 ? (
