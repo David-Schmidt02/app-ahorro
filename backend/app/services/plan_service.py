@@ -10,8 +10,11 @@ from app.core.fechas import siguiente_mes
 from app.models import Categoria, Movimiento, TipoMovimiento
 from app.schemas.programados import VencimientoOut
 
-# Antes de este día el ritmo del mes todavía no dice nada: se proyecta con el plan
-DIA_MINIMO_RITMO = 5
+# El ritmo del día a día sale de las últimas 4 semanas, crucen o no de mes: un gasto grande
+# a principio de mes no se multiplica por los días que faltan
+VENTANA_RITMO = 28
+# Con menos días cargados el ritmo todavía no dice nada: se proyecta con el plan
+DIAS_MINIMOS_RITMO = 5
 
 
 def _a_pesos_enteros(centavos: float) -> int:
@@ -50,20 +53,14 @@ class PlanDelMes:
                 plan[dia] += _a_pesos_enteros(extra * parte / sum(por_dia))
         return plan
 
-    def gastado_por_dia(self) -> tuple[dict[date, int], dict[date, int]]:
-        """Lo gastado cada día y la parte que no salda pagos programados."""
+    def gastado_por_dia(self) -> dict[date, int]:
+        """Lo gastado cada día del mes."""
         filas = self.db.execute(
-            select(Movimiento.fecha, Movimiento.programado_id.is_(None), func.sum(Movimiento.monto_ars_centavos))
+            select(Movimiento.fecha, func.sum(Movimiento.monto_ars_centavos))
             .where(Movimiento.tipo == TipoMovimiento.GASTO, Movimiento.fecha >= self.inicio, Movimiento.fecha < self.fin)
-            .group_by(Movimiento.fecha, Movimiento.programado_id.is_(None))
+            .group_by(Movimiento.fecha)
         )
-        total: dict[date, int] = defaultdict(int)
-        variable: dict[date, int] = defaultdict(int)
-        for fecha, es_variable, monto in filas:
-            total[fecha] += monto
-            if es_variable:
-                variable[fecha] += monto
-        return total, variable
+        return dict(filas.all())
 
     def ingresos_cobrados(self) -> int:
         return self.db.scalar(
@@ -72,12 +69,10 @@ class PlanDelMes:
             )
         )
 
-    def proyeccion_por_dia(self, plan: dict[date, int], variable: dict[date, int]) -> dict[date, int]:
+    def proyeccion_por_dia(self, plan: dict[date, int]) -> dict[date, int]:
         """Lo que se espera gastar cada día después de hoy: los fijos pendientes y el ritmo del día a día."""
-        transcurridos = (self.hoy - self.inicio).days + 1
-        if transcurridos >= DIA_MINIMO_RITMO:
-            ritmo = sum(monto for dia, monto in variable.items() if dia <= self.hoy) / transcurridos
-        else:
+        ritmo = self._ritmo_diario()
+        if ritmo is None:
             fijos_del_mes = sum(a_centavos(v.monto_ars) for v in self.vencimientos)
             ritmo = (sum(plan.values()) - fijos_del_mes) / len(self.dias)
         manana = self.hoy + timedelta(days=1)
@@ -89,6 +84,26 @@ class PlanDelMes:
             if not v.pagado:
                 proyeccion[max(v.fecha, manana)] += a_centavos(v.monto_ars)
         return proyeccion
+
+    def _ritmo_diario(self) -> float | None:
+        """Lo gastado por día fuera de los pagos programados en las últimas 4 semanas (o desde que usan la app,
+        si hace menos). None si llevan menos de DIAS_MINIMOS_RITMO días."""
+        primero = self.db.scalar(select(func.min(Movimiento.fecha)))
+        if primero is None:
+            return None
+        desde = max(self.hoy - timedelta(days=VENTANA_RITMO - 1), primero)
+        dias = (self.hoy - desde).days + 1
+        if dias < DIAS_MINIMOS_RITMO:
+            return None
+        variable = self.db.scalar(
+            select(func.coalesce(func.sum(Movimiento.monto_ars_centavos), 0)).where(
+                Movimiento.tipo == TipoMovimiento.GASTO,
+                Movimiento.programado_id.is_(None),
+                Movimiento.fecha >= desde,
+                Movimiento.fecha <= self.hoy,
+            )
+        )
+        return variable / dias
 
     def _tope_por_dia(self, c: Categoria) -> list[float]:
         if c.cupo:

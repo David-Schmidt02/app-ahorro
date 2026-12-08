@@ -2,6 +2,7 @@ import { useState } from 'react';
 import CampoMonto from '../componentes/CampoMonto';
 import Cupos from '../componentes/Cupos';
 import Estado from '../componentes/Estado';
+import Filtros, { GrupoFiltro } from '../componentes/Filtros';
 import Hoja from '../componentes/Hoja';
 import Icono, { IconoCategoria } from '../componentes/Icono';
 import PestanasPlan from '../componentes/PestanasPlan';
@@ -9,6 +10,7 @@ import { SelectorCategoria } from '../componentes/Selectores';
 import SelectorMes from '../componentes/SelectorMes';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
+import { usePantallaAngosta } from '../estado/usePantallaAngosta';
 import { api } from '../lib/api';
 import { diaCorto, nombreMesSolo } from '../lib/fechas';
 import { dinero, montoATexto, parsearMonto } from '../lib/formato';
@@ -74,30 +76,44 @@ function Semanas({ datos }) {
   const semanas = totalesPorSemana(datos, elegida);
   const tope = Math.max(...semanas.map((s) => Math.max(s.disponible, s.gastado, s.cupo)), 1);
   const ancho = (monto) => `${(Math.max(monto, 0) / tope) * 100}%`;
+  const enHoja = usePantallaAngosta();
+  const chips = (
+    <div className={`chips${enHoja ? '' : ' chips--libreta'}`} role="group" aria-label="Ver una categoría">
+      <button type="button" className="chip chip--chico" aria-pressed={elegida === null} onClick={() => setElegida(null)}>
+        Todos
+      </button>
+      {datos.cupos.map(({ categoria: c }) => (
+        <button
+          key={c.id}
+          type="button"
+          className="chip chip--chico"
+          style={{ '--chip': c.color }}
+          aria-pressed={elegida === c.id}
+          onClick={() => setElegida(elegida === c.id ? null : c.id)}
+        >
+          <IconoCategoria icono={c.icono} color={c.color} tamano="chico" />
+          {c.nombre}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <section className="tarjeta">
       <h2 className="tarjeta__titulo">Semana a semana</h2>
-      {datos.cupos.length > 1 && (
-        <div className="chips chips--libreta" role="group" aria-label="Ver una categoría">
-          <button type="button" className="chip chip--chico" aria-pressed={elegida === null} onClick={() => setElegida(null)}>
-            Todos
-          </button>
-          {datos.cupos.map(({ categoria: c }) => (
-            <button
-              key={c.id}
-              type="button"
-              className="chip chip--chico"
-              style={{ '--chip': c.color }}
-              aria-pressed={elegida === c.id}
-              onClick={() => setElegida(elegida === c.id ? null : c.id)}
-            >
-              <IconoCategoria icono={c.icono} color={c.color} tamano="chico" />
-              {c.nombre}
-            </button>
-          ))}
-        </div>
-      )}
+      {datos.cupos.length > 1 &&
+        (enHoja ? (
+          <Filtros
+            titulo="Qué cupo ver"
+            resumen={datos.cupos.find((c) => c.categoria.id === elegida)?.categoria.nombre ?? 'Todos los cupos'}
+            activos={Number(elegida !== null)}
+            onLimpiar={() => setElegida(null)}
+          >
+            <GrupoFiltro titulo="Cupo">{chips}</GrupoFiltro>
+          </Filtros>
+        ) : (
+          chips
+        ))}
       <ul className="semanas-cupo">
         {semanas.map((s) => {
           const resto = s.disponible - s.gastado;
@@ -109,13 +125,15 @@ function Semanas({ datos }) {
                 {s.estado === 'actual' && <span className="semana-cupo__marca">esta semana</span>}
               </span>
               <span className={`semana-cupo__resultado ${futura ? 'tenue' : resto < 0 ? 'es-alerta' : 'es-bien'}`}>
-                {futura ? `le tocan ${dinero(s.disponible)}` : resto < 0 ? `se pasaron ${dinero(-resto)}` : `${s.estado === 'actual' ? 'quedan' : 'sobraron'} ${dinero(resto)}`}
+                {futura
+                  ? `le tocan ${dinero(s.disponible)}`
+                  : resto < 0
+                    ? `se pasaron ${dinero(-resto)}`
+                    : `${s.estado === 'actual' ? 'quedan' : 'sobraron'} ${dinero(resto)}`}
               </span>
               <span className="semana-cupo__pista" aria-hidden="true">
                 <span className="semana-cupo__cupo" style={{ width: ancho(s.disponible) }} />
-                {!futura && (
-                  <span className={`semana-cupo__gastado${resto < 0 ? ' es-pasada' : ''}`} style={{ width: ancho(s.gastado) }} />
-                )}
+                {!futura && <span className={`semana-cupo__gastado${resto < 0 ? ' es-pasada' : ''}`} style={{ width: ancho(s.gastado) }} />}
               </span>
               {!futura && (
                 <span className="renglon__detalle semana-cupo__detalle">

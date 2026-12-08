@@ -331,6 +331,19 @@ a {
   min-height: 48px;
 }
 
+/* En el celular las pestañas de la cabecera van en su propio renglón, a todo el ancho y en partes iguales */
+@media (max-width: 879px) {
+  .cabecera > .segmentado--pestanas {
+    flex: 1 1 100%;
+  }
+
+  .cabecera > .segmentado--pestanas > * {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+}
+
 .cabecera__titulo,
 .selector-mes__nombre {
   font-family: var(--f-display);
@@ -676,22 +689,50 @@ a {
 /* El margen rojo de la libreta marca la hoja que se cierra */
 .tarjeta--cierre {
   border-left: 3px solid var(--margen);
+  gap: var(--espacio-2);
+  padding-block: var(--espacio-3);
 }
 
-.titular__monto--chico {
-  font-size: clamp(32px, 9vw, 40px);
+.cierre__cerrar {
+  width: 32px;
+  height: 32px;
+  margin: -6px -8px -6px 0;
+}
+
+.cierre__ahorro {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.cierre__monto {
+  font-family: var(--f-display);
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cierre__monto.es-negativo {
+  color: var(--margen);
 }
 
 .cierre__datos {
   display: flex;
   flex-direction: column;
-  gap: var(--espacio-2);
+  gap: 2px;
   margin: 0;
-  padding: var(--espacio-3) 0 0;
+  padding: var(--espacio-2) 0 0;
   border-top: 1px solid var(--renglon);
   list-style: none;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--tinta-2);
+}
+
+.cierre__ver {
+  align-self: flex-start;
+  font-size: 14px;
 }
 
 .acciones.acciones--inicio {
@@ -731,6 +772,38 @@ a {
 }
 
 .renglon--boton:hover .renglon__titulo {
+  color: var(--birome);
+}
+
+/* Renglón con su propia acción (el círculo de pago) que se abre tocando el resto: el título estira su área a todo el renglón */
+.renglon--abrible {
+  position: relative;
+}
+
+.renglon__abrir {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.renglon__abrir::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.renglon--abrible .marca-pago {
+  position: relative;
+  z-index: 1;
+}
+
+.renglon--abrible:hover .renglon__titulo {
   color: var(--birome);
 }
 
@@ -1815,6 +1888,132 @@ input[type='checkbox'] {
 }
 
 
+/* ---------- Filtros en hoja (celular) ---------- */
+
+.boton-filtros {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--espacio-2);
+  max-width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid var(--renglon);
+  border-radius: 12px;
+  background: var(--hoja);
+  box-shadow: var(--sombra);
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+.boton-filtros__texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.boton-filtros__cuenta {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--birome);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.filtros-hoja {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.grupo-filtro {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.grupo-filtro__titulo {
+  margin-bottom: 10px;
+  padding: 0;
+  color: var(--tinta-2);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.filtros-hoja__acciones {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -20px;
+  padding: 12px 20px 0;
+  background: var(--hoja);
+}
+
+.filtros-hoja__acciones .boton {
+  flex: 1;
+}
+
+.filtros-hoja .segmentado button {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+.chips--grilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.chips--grilla .chip {
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.chip__texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.chip__nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip__detalle {
+  color: var(--tinta-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Filtros elegidos, a la vista debajo de la barra: cada uno se quita con un toque */
+.filtros-activos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filtros-activos .chip {
+  min-height: 34px;
+  padding: 0 8px 0 10px;
+  font-size: 13.5px;
+}
+
 .filtro-activo {
   display: flex;
   gap: 10px;
@@ -2155,31 +2354,6 @@ input[type='checkbox'] {
   display: flex;
   flex-direction: column;
   gap: var(--espacio-1);
-}
-
-/* Compacta: torta chica al lado de la lista, sin presupuestos, para que no tape la libreta en el celular */
-.grafico-torta__cuerpo--compacto {
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  gap: var(--espacio-4);
-}
-
-.grafico-torta__cuerpo--compacto .grafico-torta__svg {
-  flex: none;
-  width: 116px;
-  height: 116px;
-}
-
-.torta-fila--compacta {
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  padding: 4px 6px;
-}
-
-/* En la libreta, la torta va arriba de los movimientos hasta que hay lugar para la columna del costado */
-@media (min-width: 1100px) {
-  .torta-libreta {
-    display: none;
-  }
 }
 
 /* ---------- Cupos semanales ---------- */

@@ -113,9 +113,9 @@ class ResumenService:
         inicio = parsear_mes(mes)
         datos = PlanDelMes(self.db, inicio, self.hoy, self.programados.vencimientos(mes))
         plan = datos.plan_por_dia()
-        gastado, variable = datos.gastado_por_dia()
+        gastado = datos.gastado_por_dia()
         futuro = self.hoy < inicio
-        proyeccion = datos.proyeccion_por_dia(plan, variable) if not futuro and self.hoy < datos.fin else {}
+        proyeccion = datos.proyeccion_por_dia(plan) if not futuro and self.hoy < datos.fin else {}
         dias = []
         plan_acumulado = gastado_acumulado = 0
         for dia in datos.dias:

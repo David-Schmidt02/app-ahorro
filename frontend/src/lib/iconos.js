@@ -234,6 +234,7 @@ import {
   Wine,
   Wrench,
   X,
+  SlidersHorizontal,
   Zap,
 } from 'lucide-react';
 
@@ -265,6 +266,7 @@ export const ICONOS_UI = {
   copiar: Copy,
   descargar: Download,
   buscar: Search,
+  filtros: SlidersHorizontal,
   barras: ChartColumn,
   lineas: ChartLine,
   plan: ClipboardList,

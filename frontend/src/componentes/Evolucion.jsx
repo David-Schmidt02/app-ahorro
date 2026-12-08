@@ -1,9 +1,11 @@
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
+import { usePantallaAngosta } from '../estado/usePantallaAngosta';
 import { useRecordado } from '../estado/useRecordado';
 import { conParams } from '../lib/api';
 import { deISO, diaCorto, diaLargo, diasDelMes, hoy, mesActual, nombreMes, nombreMesSolo, sumarDias } from '../lib/fechas';
 import { dinero } from '../lib/formato';
+import Filtros, { GrupoFiltro } from './Filtros';
 import Grafico, { Leyenda, SelectorTipo, Tabla } from './Grafico';
 
 const SERIES_MESES = [
@@ -25,11 +27,18 @@ function rangoDiario(periodo, mes) {
   return { desde: sumarDias(hasta, -29), hasta };
 }
 
-function PorDia({ periodo, tipo, mes }) {
-  const [conFijos, setConFijos] = useRecordado('ahorro.grafico.fijos', 'no');
+function ChipFijos({ incluirFijos, onCambio }) {
+  return (
+    <button type="button" className="chip chip--chico" aria-pressed={incluirFijos} onClick={() => onCambio(!incluirFijos)}>
+      Sumar los fijos
+    </button>
+  );
+}
+
+/** `onFijos` es null cuando el chip de los fijos va en la hoja de filtros. */
+function PorDia({ periodo, tipo, mes, incluirFijos, onFijos }) {
   const { desde, hasta } = rangoDiario(periodo, mes);
   const { datos } = useApi(conParams('/diario', { desde, hasta }));
-  const incluirFijos = conFijos === 'si';
   const series = incluirFijos ? [SERIE_DIA, SERIE_FIJOS] : [SERIE_DIA];
   const hoyISO = hoy();
 
@@ -52,14 +61,12 @@ function PorDia({ periodo, tipo, mes }) {
         <Leyenda
           items={[
             ...series,
-            ...(promedio > 0 ? [{ clave: 'promedio', clase: 'clave-linea--referencia', nombre: `Promedio ${dinero(Math.round(promedio / 100) * 100)} por día` }] : []),
+            ...(promedio > 0
+              ? [{ clave: 'promedio', clase: 'clave-linea--referencia', nombre: `Promedio ${dinero(Math.round(promedio / 100) * 100)} por día` }]
+              : []),
           ]}
         />
-        {(hayFijos || incluirFijos) && (
-          <button type="button" className="chip chip--chico" aria-pressed={incluirFijos} onClick={() => setConFijos(incluirFijos ? 'no' : 'si')}>
-            Sumar los fijos
-          </button>
-        )}
+        {onFijos && (hayFijos || incluirFijos) && <ChipFijos incluirFijos={incluirFijos} onCambio={onFijos} />}
       </div>
       {!datos && <div className="grafico-lineas grafico-lineas--cargando" />}
       {datos && promedio === 0 && (
@@ -98,7 +105,10 @@ function PorMes({ cantidad, tipo, mes }) {
   return (
     <>
       <Leyenda
-        items={[...SERIES_MESES, ...(datos?.objetivo_ars ? [{ clave: 'objetivo', clase: 'clave-linea--referencia', nombre: 'Objetivo de ahorro' }] : [])]}
+        items={[
+          ...SERIES_MESES,
+          ...(datos?.objetivo_ars ? [{ clave: 'objetivo', clase: 'clave-linea--referencia', nombre: 'Objetivo de ahorro' }] : []),
+        ]}
       />
       {!datos && <div className="grafico-lineas grafico-lineas--cargando" />}
       {datos && conMovimientos < 2 && <p className="tenue">Con dos meses cargados aparece acá la comparación.</p>}
@@ -118,6 +128,18 @@ function PorMes({ cantidad, tipo, mes }) {
   );
 }
 
+function SelectorPeriodo({ periodos, periodo, onElegir, chico = false }) {
+  return (
+    <div className={`segmentado${chico ? ' segmentado--chico' : ''}`} role="group" aria-label="Período">
+      {periodos.map((p) => (
+        <button key={p.valor} type="button" aria-pressed={periodo === p.valor} onClick={() => onElegir(p.valor)}>
+          {p.nombre}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Cómo viene el gasto: día por día (los gastos chicos, sin que los fijos los tapen) o mes a mes
  * (ingresos, gastos y ahorro), en barras o líneas. Las elecciones quedan guardadas en el dispositivo.
@@ -126,7 +148,11 @@ export default function Evolucion() {
   const { mes } = useApp();
   const [periodo, setPeriodo] = useRecordado('ahorro.grafico.periodo', '30');
   const [tipo, setTipo] = useRecordado('ahorro.grafico.tipo', 'barras');
+  const [conFijos, setConFijos] = useRecordado('ahorro.grafico.fijos', 'no');
+  const enHoja = usePantallaAngosta();
   const porDia = PERIODOS_DIARIOS.includes(periodo);
+  const incluirFijos = conFijos === 'si';
+  const cambiarFijos = (si) => setConFijos(si ? 'si' : 'no');
   const periodos = [
     { valor: '30', nombre: '30 días' },
     { valor: 'mes', nombre: mes === mesActual() ? 'Este mes' : capitalizar(nombreMesSolo(mes)) },
@@ -139,17 +165,38 @@ export default function Evolucion() {
       <header className="tarjeta__cabecera">
         <h2 className="tarjeta__titulo">{porDia ? 'Gasto de cada día' : 'Cómo vienen los meses'}</h2>
         <div className="grafico-controles">
-          <div className="segmentado segmentado--chico" role="group" aria-label="Período">
-            {periodos.map((p) => (
-              <button key={p.valor} type="button" aria-pressed={periodo === p.valor} onClick={() => setPeriodo(p.valor)}>
-                {p.nombre}
-              </button>
-            ))}
-          </div>
+          {enHoja ? (
+            <Filtros
+              titulo="Qué mostrar"
+              resumen={[periodos.find((p) => p.valor === periodo)?.nombre, porDia && incluirFijos && 'con fijos'].filter(Boolean).join(' · ')}
+            >
+              <GrupoFiltro titulo="Período">
+                <SelectorPeriodo periodos={periodos} periodo={periodo} onElegir={setPeriodo} />
+              </GrupoFiltro>
+              {porDia && (
+                <GrupoFiltro titulo="Pagos fijos">
+                  <div className="segmentado" role="group" aria-label="Pagos fijos">
+                    <button type="button" aria-pressed={!incluirFijos} onClick={() => cambiarFijos(false)}>
+                      Sin fijos
+                    </button>
+                    <button type="button" aria-pressed={incluirFijos} onClick={() => cambiarFijos(true)}>
+                      Con fijos
+                    </button>
+                  </div>
+                </GrupoFiltro>
+              )}
+            </Filtros>
+          ) : (
+            <SelectorPeriodo periodos={periodos} periodo={periodo} onElegir={setPeriodo} chico />
+          )}
           <SelectorTipo tipo={tipo} onCambio={setTipo} />
         </div>
       </header>
-      {porDia ? <PorDia periodo={periodo} tipo={tipo} mes={mes} /> : <PorMes cantidad={Number(periodo)} tipo={tipo} mes={mes} />}
+      {porDia ? (
+        <PorDia periodo={periodo} tipo={tipo} mes={mes} incluirFijos={incluirFijos} onFijos={enHoja ? null : cambiarFijos} />
+      ) : (
+        <PorMes cantidad={Number(periodo)} tipo={tipo} mes={mes} />
+      )}
     </section>
   );
 }

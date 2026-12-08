@@ -11,12 +11,15 @@ import SelectorMes from '../componentes/SelectorMes';
 import Torta from '../componentes/Torta';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
+import { api } from '../lib/api';
 import { cuandoVence, diaCorto, diasHasta, mesActual, nombreMesSolo, sumarMeses } from '../lib/fechas';
 import { dinero, tituloVencimiento } from '../lib/formato';
 
 function rotuloTitular(resumen, esActual) {
   if (!esActual && !resumen.reservado_cupos) return 'Al cierre del mes quedan';
-  return resumen.reservado_cupos > 0 ? 'Si pagan lo programado y gastan lo que queda de los cupos, les quedan' : 'Si se paga todo lo programado, les quedan';
+  return resumen.reservado_cupos > 0
+    ? 'Si pagan lo programado y gastan lo que queda de los cupos, les quedan'
+    : 'Si se paga todo lo programado, les quedan';
 }
 
 function Titular({ resumen, esActual }) {
@@ -54,10 +57,19 @@ const textoVencimiento = (v) =>
   v.tipo === 'ingreso' ? cuandoVence(v.fecha).replace('vence', 'se cobra').replace('venció', 'se cobraba') : cuandoVence(v.fecha);
 
 function Vencimiento({ v }) {
-  const { abrirPago } = useApp();
+  const { abrirPago, abrirCarga, avisar } = useApp();
   const vencido = !v.pagado && v.tipo === 'gasto' && diasHasta(v.fecha) < 0;
+  // Los vencimientos no traen el fijo entero: se busca al abrirlo
+  const editar = async () => {
+    try {
+      const programado = (await api('/programados')).find((p) => p.id === v.programado_id);
+      if (programado) abrirCarga({ programado });
+    } catch (err) {
+      avisar(err.message);
+    }
+  };
   return (
-    <li className="renglon renglon--tabla">
+    <li className="renglon renglon--tabla renglon--abrible">
       {v.pagado ? (
         <span className="marca-pago es-hecha" aria-hidden="true">
           <Icono nombre="check" tamano={16} grosor={2.6} />
@@ -71,9 +83,9 @@ function Vencimiento({ v }) {
         />
       )}
       <span className="renglon__texto">
-        <span className="renglon__titulo" title={tituloVencimiento(v)}>
+        <button type="button" className="renglon__titulo renglon__abrir" title={`Editar ${tituloVencimiento(v)}`} onClick={editar}>
           {tituloVencimiento(v)}
-        </span>
+        </button>
         <span className={`renglon__detalle${vencido ? ' es-alerta' : ''}`}>{v.pagado ? 'Registrado' : textoVencimiento(v)}</span>
       </span>
       <span className="renglon__columna">

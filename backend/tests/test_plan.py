@@ -74,3 +74,14 @@ def test_plan_de_un_mes_pasado_y_uno_futuro(mes_armado):
     assert {d["gastado"] for d in futuro["dias"]} == {None}
     assert (futuro["gasto_proyectado"], futuro["ahorro_proyectado"]) == (None, None)
     assert futuro["gasto_plan"] == 690_000
+
+
+def test_el_ritmo_sale_de_las_ultimas_cuatro_semanas(mes_armado):
+    gasto = {"tipo": "gasto", "monto": 200_000, "categoria_id": categoria_id(mes_armado, "Regalos"), "fecha": "2026-12-02"}
+    assert mes_armado.post("/api/movimientos", json=gasto).status_code == 201
+    r = _plan(mes_armado, date(2026, 12, 3), mes="2026-12")
+    dias = {d["fecha"]: d for d in r["dias"]}
+
+    # Del 6/11 al 3/12: salidas, ropa y el regalo (250.000 en 28 días); el súper del 5/11 queda afuera.
+    # El regalo pesa 1/28 por día y no se multiplica por los días que faltan del mes
+    assert dias["2026-12-05"]["gastado"] - dias["2026-12-04"]["gastado"] == 8_929

@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import AdminCategorias from '../componentes/AdminCategorias';
 import Estado from '../componentes/Estado';
+import Filtros, { GrupoFiltro } from '../componentes/Filtros';
 import Icono, { IconoCategoria } from '../componentes/Icono';
 import SelectorMes from '../componentes/SelectorMes';
 import Torta from '../componentes/Torta';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
+import { usePantallaAngosta } from '../estado/usePantallaAngosta';
 import { conParams } from '../lib/api';
 import { diaLargo } from '../lib/fechas';
 import { dinero } from '../lib/formato';
@@ -16,6 +18,9 @@ const FILTROS = [
   { valor: 'gasto', nombre: 'Gastos' },
   { valor: 'ingreso', nombre: 'Ingresos' },
 ];
+
+// Desde este ancho se ve la columna del costado, con la torta para filtrar por categoría (como en el CSS)
+const ANCHO_CON_LATERAL = 1100;
 
 function agruparPorDia(movimientos) {
   const grupos = new Map();
@@ -52,8 +57,23 @@ function Renglon({ m, onEditar }) {
   );
 }
 
+/** Todo, solo gastos o solo ingresos. */
+function SelectorTipo({ tipo, onElegir }) {
+  return (
+    <div className="segmentado segmentado--filtro" role="group" aria-label="Filtrar">
+      {FILTROS.map((f) => (
+        <button key={f.valor} type="button" aria-pressed={tipo === f.valor} onClick={() => onElegir(f.valor)}>
+          {f.nombre}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Libreta() {
   const { mes, abrirCarga } = useApp();
+  // Los filtros van en una hoja hasta que hay lugar para la torta del costado
+  const enHoja = usePantallaAngosta(ANCHO_CON_LATERAL);
   const [parametros, setParametros] = useSearchParams();
   const [tipo, setTipo] = useState('');
   const [busqueda, setBusqueda] = useState('');
@@ -74,6 +94,7 @@ function Libreta() {
   const { datos: movimientos, error, reintentar } = useApi(conParams('/movimientos', { mes, tipo, categoria_id: categoriaId }));
   const { datos: resumen } = useApi(`/resumen?mes=${mes}`);
   const filtrada = resumen?.categorias.find((c) => c.categoria.id === categoriaId)?.categoria;
+  const categorias = [...(resumen?.categorias ?? [])].sort((a, b) => b.gastado - a.gastado);
   const nombreTipo = tipo === 'ingreso' ? 'ingresos' : tipo === 'gasto' ? 'gastos' : 'movimientos';
   const termino = busqueda.trim().toLowerCase();
   const visibles = (movimientos ?? []).filter(
@@ -94,13 +115,7 @@ function Libreta() {
     <div className="dos-columnas pantalla">
       <div className="pila">
         <div className="libreta-controles">
-          <div className="segmentado segmentado--filtro" role="group" aria-label="Filtrar">
-            {FILTROS.map((f) => (
-              <button key={f.valor} type="button" aria-pressed={tipo === f.valor} onClick={() => elegirTipo(f.valor)}>
-                {f.nombre}
-              </button>
-            ))}
-          </div>
+          {!enHoja && <SelectorTipo tipo={tipo} onElegir={elegirTipo} />}
           <div className="buscador">
             <Icono nombre="buscar" tamano={18} className="buscador__icono" />
             <input
@@ -116,13 +131,75 @@ function Libreta() {
               </button>
             )}
           </div>
+          {enHoja && (
+            <Filtros
+              resumen="Filtros"
+              activos={Number(Boolean(tipo)) + Number(Boolean(categoriaId))}
+              onLimpiar={() => {
+                setTipo('');
+                setCategoriaId(null);
+              }}
+              textoListo={movimientos ? `Ver ${visibles.length} ${visibles.length === 1 ? 'movimiento' : 'movimientos'}` : 'Listo'}
+            >
+              <GrupoFiltro titulo="Mostrar">
+                <SelectorTipo tipo={tipo} onElegir={elegirTipo} />
+              </GrupoFiltro>
+              {tipo !== 'ingreso' && categorias.length > 0 && (
+                <GrupoFiltro titulo="Categoría">
+                  <div className="chips chips--grilla">
+                    {categorias.map(({ categoria: c, gastado }) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className="chip"
+                        style={{ '--chip': c.color }}
+                        aria-pressed={categoriaId === c.id}
+                        onClick={() => elegirCategoria(categoriaId === c.id ? null : c.id)}
+                      >
+                        <IconoCategoria icono={c.icono} color={c.color} tamano="chico" />
+                        <span className="chip__texto">
+                          <span className="chip__nombre">{c.nombre}</span>
+                          <span className="chip__detalle">{gastado > 0 ? dinero(gastado) : 'Sin gastos'}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </GrupoFiltro>
+              )}
+            </Filtros>
+          )}
         </div>
-        {resumen && tipo !== 'ingreso' && (
-          <div className="torta-libreta">
-            <Torta categorias={resumen.categorias} titulo="Filtrar por categoría" elegida={categoriaId} onElegir={elegirCategoria} compacta />
+        {enHoja && (tipo || filtrada) && (
+          <div className="filtros-activos" aria-label="Filtros elegidos">
+            {tipo && (
+              <button
+                type="button"
+                className="chip"
+                aria-pressed="true"
+                onClick={() => elegirTipo('')}
+                aria-label={`Quitar filtro: solo ${nombreTipo}`}
+              >
+                Solo {nombreTipo}
+                <Icono nombre="cerrar" tamano={14} />
+              </button>
+            )}
+            {filtrada && (
+              <button
+                type="button"
+                className="chip"
+                style={{ '--chip': filtrada.color }}
+                aria-pressed="true"
+                onClick={() => setCategoriaId(null)}
+                aria-label={`Quitar filtro: ${filtrada.nombre}`}
+              >
+                <IconoCategoria icono={filtrada.icono} color={filtrada.color} tamano="chico" />
+                {filtrada.nombre}
+                <Icono nombre="cerrar" tamano={14} />
+              </button>
+            )}
           </div>
         )}
-        {filtrada && (
+        {!enHoja && filtrada && (
           <p className="filtro-activo">
             <IconoCategoria icono={filtrada.icono} color={filtrada.color} tamano="chico" />
             Solo {filtrada.nombre}
