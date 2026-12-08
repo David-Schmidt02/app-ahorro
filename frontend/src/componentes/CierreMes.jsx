@@ -111,7 +111,7 @@ export default function CierreMes() {
         )}
       </div>
       <Datos cerrado={cerrado} mes={cerradoMes} />
-      <button type="button" className="enlace-boton cierre__ver" onClick={() => setMes(cerradoMes)}>
+      <button type="button" className="boton boton--chico cierre__ver" onClick={() => setMes(cerradoMes)}>
         Ver {nombreMesSolo(cerradoMes)}
       </button>
     </section>

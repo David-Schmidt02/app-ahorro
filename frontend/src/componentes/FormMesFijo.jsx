@@ -71,11 +71,11 @@ export default function FormMesFijo({ vencimiento, onListo, onEditarFijo }) {
       </div>
       <p className="acciones-secundarias">
         {vencimiento.ajustado && (
-          <button type="button" className="enlace-boton" onClick={() => ajustar({}, `${vencimiento.nombre}: como siempre`)}>
+          <button type="button" className="boton boton--chico" onClick={() => ajustar({}, `${vencimiento.nombre}: como siempre`)}>
             Volver a lo de siempre
           </button>
         )}
-        <button type="button" className="enlace-boton" onClick={onEditarFijo}>
+        <button type="button" className="boton boton--chico" onClick={onEditarFijo}>
           Editar el fijo para todos los meses
         </button>
       </p>

@@ -217,7 +217,7 @@ function Libreta() {
               </button>
             ))}
             {filtradas.length > 1 && (
-              <button type="button" className="enlace-boton" onClick={() => setCategoriaIds(null)}>
+              <button type="button" className="boton boton--mini" onClick={() => setCategoriaIds(null)}>
                 Ver todo
               </button>
             )}

@@ -167,7 +167,7 @@ function Pendientes({ vencimientos, salteados, esActual }) {
           )}
         </h2>
         {pagados.length > 0 && (
-          <button type="button" className="enlace-boton" onClick={() => setVerPagados((x) => !x)} aria-expanded={verPagados}>
+          <button type="button" className="boton boton--chico" onClick={() => setVerPagados((x) => !x)} aria-expanded={verPagados}>
             {verPagados ? 'Ocultar' : 'Ver'} {pagados.length} ya registrado
             {pagados.length > 1 ? 's' : ''}
           </button>
@@ -181,7 +181,7 @@ function Pendientes({ vencimientos, salteados, esActual }) {
         ))}
       </ul>
       {masAdelante.length > 0 && (
-        <button type="button" className="enlace-boton" onClick={() => setVerTodos((x) => !x)} aria-expanded={verTodos}>
+        <button type="button" className="boton boton--chico boton--suelto" onClick={() => setVerTodos((x) => !x)} aria-expanded={verTodos}>
           {verTodos ? 'Ver solo los próximos días' : `Ver ${masAdelante.length} más adelante en el mes`}
         </button>
       )}
@@ -193,7 +193,7 @@ function Pendientes({ vencimientos, salteados, esActual }) {
         </ul>
       )}
       {salteados.length > 0 && (
-        <button type="button" className="enlace-boton" onClick={() => setVerSalteados((x) => !x)} aria-expanded={verSalteados}>
+        <button type="button" className="boton boton--chico boton--suelto" onClick={() => setVerSalteados((x) => !x)} aria-expanded={verSalteados}>
           {salteados.length} no se paga{salteados.length > 1 ? 'n' : ''} este mes
         </button>
       )}
@@ -252,7 +252,7 @@ export default function Inicio() {
   const { mes } = useApp();
   const navegar = useNavigate();
   const [ritmo, setRitmo] = useRitmo();
-  const { datos: resumen, error, reintentar } = useApi(`/resumen?mes=${mes}&ritmo=${ritmo}`);
+  const { datos: resumen, error, reintentar } = useApi(`/resumen?mes=${mes}&ritmo=${ritmo}`, { conserva: mes });
   const esActual = mes === mesActual();
   useFestejo(resumen);
   // Con uno o dos cupos, en escritorio la tarjeta va a media columna en lugar de estirarse a lo ancho

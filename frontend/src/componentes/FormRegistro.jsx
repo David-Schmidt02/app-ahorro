@@ -227,21 +227,20 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
         </p>
       )}
       {programado && modo === 'mensual' && (
-        <p className="tenue">
+        <p className="tenue con-accion">
           {programado.hasta ? (
             <>
-              Termina en {nombreMesSolo(programado.hasta)}.{' '}
-              <button type="button" className="enlace-boton" onClick={reactivar}>
+              Termina en {nombreMesSolo(programado.hasta)}.
+              <button type="button" className="boton boton--chico" onClick={reactivar}>
                 Volver a activarlo
               </button>
             </>
           ) : (
             <>
-              ¿Ya no se paga?{' '}
-              <button type="button" className="enlace-boton" onClick={terminar}>
+              ¿Ya no se paga? Lo ya pagado se conserva.
+              <button type="button" className="boton boton--chico" onClick={terminar}>
                 Terminarlo después de {nombreMesSolo(actual)}
-              </button>{' '}
-              (lo ya pagado se conserva).
+              </button>
             </>
           )}
         </p>

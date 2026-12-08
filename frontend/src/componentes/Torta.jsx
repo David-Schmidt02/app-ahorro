@@ -178,9 +178,14 @@ export default function Torta({ categorias, titulo = 'En qué se va la plata', e
       <header className="tarjeta__cabecera">
         <h2 className="tarjeta__titulo">{titulo}</h2>
         {puedeExpandir && (
-          <button type="button" className="enlace-boton" onClick={() => setTodas((x) => !x)} aria-pressed={todas}>
-            {todas ? 'Resumir' : 'Ver todas'}
-          </button>
+          <div className="segmentado segmentado--chico" role="group" aria-label="Qué categorías mostrar">
+            <button type="button" aria-pressed={!todas} onClick={() => setTodas(false)}>
+              Principales
+            </button>
+            <button type="button" aria-pressed={todas} onClick={() => setTodas(true)}>
+              Todas
+            </button>
+          </div>
         )}
       </header>
       <div className="grafico-torta__cuerpo">
