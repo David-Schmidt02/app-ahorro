@@ -25,10 +25,9 @@ export function indicadoresDelMes(resumen, mes) {
       clave: 'ahorro',
       tono: ahorro < 0 ? 'alerta' : 'ahorro',
       icono: 'ahorro',
-      titulo: 'Ahorrado',
+      titulo: 'Neto a hoy',
       monto: ahorro,
-      parte: ahorro > 0 ? parteDe(ahorro, ingresos) : null,
-      nota: ahorro > 0 ? 'de lo que entró' : null,
+      nota: 'entró menos salió',
     },
     hayMarcadas && {
       clave: 'prescindible',

@@ -246,7 +246,6 @@ export default function Torta({ categorias, titulo = 'En qué se va la plata', e
               onPointerEnter={() => setActiva(f.clave)}
               onPointerLeave={() => setActiva(null)}
             >
-              <span className="muestra" style={{ background: colorDe(f) }} aria-hidden="true" />
               {f.categoria ? (
                 <IconoCategoria icono={f.categoria.icono} color={f.categoria.color} tamano="chico" />
               ) : (

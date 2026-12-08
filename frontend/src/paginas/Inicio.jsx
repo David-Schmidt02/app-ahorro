@@ -9,22 +9,22 @@ import Evolucion from '../componentes/Evolucion';
 import Icono, { IconoCategoria } from '../componentes/Icono';
 import Indicadores from '../componentes/Indicadores';
 import SelectorMes from '../componentes/SelectorMes';
+import SelectorRitmo from '../componentes/SelectorRitmo';
 import Torta from '../componentes/Torta';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
+import { useRitmo } from '../estado/useRitmo';
 import { api } from '../lib/api';
 import { cuandoVence, diaCorto, diasHasta, mesActual, nombreMesSolo, sumarMeses } from '../lib/fechas';
 import { dinero, tituloVencimiento } from '../lib/formato';
 import { indicadoresDelMes } from '../lib/indicadores';
 
 function rotuloTitular(resumen, esActual) {
-  if (!esActual && !resumen.reservado_cupos) return 'Al cierre del mes quedan';
-  return resumen.reservado_cupos > 0
-    ? 'Si pagan lo programado y gastan lo que queda de los cupos, les quedan'
-    : 'Si se paga todo lo programado, les quedan';
+  if (!esActual && !resumen.reservado_cupos && !resumen.estimado_resto) return 'Al cierre del mes quedan';
+  return 'A este ritmo, a fin de mes les quedan';
 }
 
-function Titular({ resumen, esActual }) {
+function Titular({ resumen, esActual, ritmo, onRitmo }) {
   const { proyeccion, objetivo_ars: objetivo, ingresos, pendiente_ingresos: porCobrar } = resumen;
   if (ingresos + porCobrar === 0) {
     return (
@@ -38,7 +38,10 @@ function Titular({ resumen, esActual }) {
   const textoObjetivo = resumen.objetivo_moneda === 'USD' ? `${dinero(resumen.objetivo, 'USD')} (${dinero(objetivo)})` : dinero(objetivo);
   return (
     <div className="titular">
-      <p className="titular__rotulo">{rotuloTitular(resumen, esActual)}</p>
+      <div className="titular__cabecera">
+        <p className="titular__rotulo">{rotuloTitular(resumen, esActual)}</p>
+        {resumen.estimado_resto > 0 && <SelectorRitmo ritmo={ritmo} onElegir={onRitmo} />}
+      </div>
       <p className={`titular__monto${proyeccion < 0 ? ' es-negativo' : ''}`}>{dinero(proyeccion)}</p>
       {objetivo ? (
         <p className={`titular__nota ${faltante > 0 ? 'es-alerta' : 'es-bien'}`}>
@@ -165,7 +168,8 @@ function useFestejo(resumen) {
 export default function Inicio() {
   const { mes } = useApp();
   const navegar = useNavigate();
-  const { datos: resumen, error, reintentar } = useApi(`/resumen?mes=${mes}`);
+  const [ritmo, setRitmo] = useRitmo();
+  const { datos: resumen, error, reintentar } = useApi(`/resumen?mes=${mes}&ritmo=${ritmo}`);
   const esActual = mes === mesActual();
   useFestejo(resumen);
   // Con uno o dos cupos, en escritorio la tarjeta va a media columna en lugar de estirarse a lo ancho
@@ -184,7 +188,7 @@ export default function Inicio() {
           <div className="tablero tablero--parejo pantalla">
             <div className="tablero__columna">
               <section className="tarjeta tarjeta--mes" style={{ '--orden': 1, '--orden-escritorio': 1 }}>
-                <Titular resumen={resumen} esActual={esActual} />
+                <Titular resumen={resumen} esActual={esActual} ritmo={ritmo} onRitmo={setRitmo} />
                 <BarraMes resumen={resumen} />
                 <Indicadores items={indicadoresDelMes(resumen, mes)} />
               </section>

@@ -4,8 +4,10 @@ import Estado from '../componentes/Estado';
 import Grafico, { Leyenda, SelectorTipo, Tabla } from '../componentes/Grafico';
 import { IconoCategoria } from '../componentes/Icono';
 import Medidor from '../componentes/Medidor';
+import SelectorRitmo from '../componentes/SelectorRitmo';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
+import { useRitmo } from '../estado/useRitmo';
 import { useRecordado } from '../estado/useRecordado';
 import { deISO, diaLargo, hoy, mesActual, nombreMes, nombreMesSolo, sumarMeses } from '../lib/fechas';
 import { dinero } from '../lib/formato';
@@ -24,10 +26,13 @@ const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 const porcentaje = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 0 });
 
 /** Un ahorro del mes: con objetivo, sobre el medidor de zonas; sin objetivo, el monto solo. */
-function Kpi({ titulo, monto, objetivo, notas }) {
+function Kpi({ titulo, monto, objetivo, notas, accion = null }) {
   return (
     <section className="tarjeta kpi">
-      <h2 className="kpi__titulo">{titulo}</h2>
+      <header className="kpi__cabecera">
+        <h2 className="kpi__titulo">{titulo}</h2>
+        {accion}
+      </header>
       {objetivo && monto !== null ? (
         <Medidor valor={monto} objetivo={objetivo} />
       ) : (
@@ -42,7 +47,7 @@ function Kpi({ titulo, monto, objetivo, notas }) {
   );
 }
 
-function Kpis({ datos }) {
+function Kpis({ datos, ritmo, onRitmo }) {
   const { ahorro_plan: plan, ahorro_proyectado: proyectado, objetivo_ars: objetivo } = datos;
   const diferencia = proyectado === null ? null : proyectado - plan;
   const enCurso = datos.dias.some((d) => d.estimado) && proyectado !== null;
@@ -58,6 +63,7 @@ function Kpis({ datos }) {
         titulo={enCurso ? 'Ahorro proyectado' : 'Ahorro logrado'}
         monto={proyectado}
         objetivo={objetivo}
+        accion={enCurso && <SelectorRitmo ritmo={ritmo} onElegir={onRitmo} />}
         notas={
           proyectado === null
             ? [{ texto: 'Cuando empiece el mes se ve lo que van logrando.' }]
@@ -74,7 +80,7 @@ function Kpis({ datos }) {
   );
 }
 
-function PlanContraGastado({ datos }) {
+function PlanContraGastado({ datos, ritmo }) {
   const [tipo, setTipo] = useRecordado('ahorro.plan.tipo', 'lineas');
   const hoyISO = hoy();
   const puntos = datos.dias.map((d) => ({
@@ -109,7 +115,9 @@ function PlanContraGastado({ datos }) {
         exceso={{ serie: 'gastado', limite: 'plan' }}
         descripcion={`Lo gastado en ${nombreMesSolo(datos.mes)}, acumulado día a día, contra el plan${conProyeccion ? ', con la proyección desde hoy' : ''}.`}
       />
-      <p className="tenue pie-grafico">Acumulado del mes{conProyeccion ? '; desde mañana, la proyección: los fijos que faltan y el ritmo de gasto de las últimas 4 semanas' : ''}.</p>
+      <p className="tenue pie-grafico">Acumulado del mes{conProyeccion
+          ? `; desde mañana, la proyección: los fijos que faltan, lo que queda de los cupos y, en el resto, el ritmo de gasto de ${ritmo === 'meses' ? 'los últimos 3 meses' : 'las últimas 4 semanas'}`
+          : ''}.</p>
       <Tabla puntos={puntos} series={SERIES} rotulo="Día" />
     </section>
   );
@@ -231,7 +239,8 @@ function QueCambio({ mes }) {
 /** Plan › Resumen: cuánto ahorrarían con el plan del mes y cuánto van logrando, con el plan contra lo gastado día a día. */
 export default function PlanResumen() {
   const { mes } = useApp();
-  const { datos, error, reintentar } = useApi(`/plan?mes=${mes}`);
+  const [ritmo, setRitmo] = useRitmo();
+  const { datos, error, reintentar } = useApi(`/plan?mes=${mes}&ritmo=${ritmo}`);
 
   return (
     <>
@@ -239,8 +248,8 @@ export default function PlanResumen() {
       <Estado datos={datos} error={error} reintentar={reintentar}>
         {datos && (
           <div className="pila pantalla plan-resumen">
-            <Kpis datos={datos} />
-            <PlanContraGastado datos={datos} />
+            <Kpis datos={datos} ritmo={ritmo} onRitmo={setRitmo} />
+            <PlanContraGastado datos={datos} ritmo={ritmo} />
             <div className="dos-columnas dos-columnas--parejas">
               <NecesarioYPrescindible mes={mes} />
               <QueCambio mes={mes} />

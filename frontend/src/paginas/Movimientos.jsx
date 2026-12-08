@@ -181,9 +181,10 @@ function Libreta() {
             </Filtros>
           )}
         </div>
-        {enHoja && (tipo || filtradas.length > 0) && (
+        {/* Cada categoría elegida es un chip que se saca sola; en escritorio el tipo ya se ve en su selector */}
+        {((enHoja && tipo) || filtradas.length > 0) && (
           <div className="filtros-activos" aria-label="Filtros elegidos">
-            {tipo && (
+            {enHoja && tipo && (
               <button
                 type="button"
                 className="chip"
@@ -210,18 +211,12 @@ function Libreta() {
                 <Icono nombre="cerrar" tamano={14} />
               </button>
             ))}
+            {filtradas.length > 1 && (
+              <button type="button" className="enlace-boton" onClick={() => setCategoriaIds(null)}>
+                Ver todo
+              </button>
+            )}
           </div>
-        )}
-        {!enHoja && filtradas.length > 0 && (
-          <p className="filtro-activo">
-            {filtradas.map((c) => (
-              <IconoCategoria key={c.id} icono={c.icono} color={c.color} tamano="chico" />
-            ))}
-            Solo {nombresFiltradas}
-            <button type="button" className="enlace-boton" onClick={() => setCategoriaIds(null)}>
-              Ver todo
-            </button>
-          </p>
         )}
         <Estado datos={movimientos} error={error} reintentar={reintentar}>
           {movimientos?.length === 0 ? (

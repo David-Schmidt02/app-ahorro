@@ -1,6 +1,7 @@
 """El plan del mes (fijos, cupos y presupuestos) contra lo gastado, con la proyección a fin de mes."""
 from collections import defaultdict
 from datetime import date, timedelta
+from statistics import median
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -9,10 +10,11 @@ from app.core.dinero import a_centavos
 from app.core.fechas import siguiente_mes
 from app.models import Categoria, Movimiento, TipoMovimiento
 from app.schemas.programados import VencimientoOut
+from app.schemas.resumen import Ritmo
 
-# El ritmo del día a día sale de las últimas 4 semanas, crucen o no de mes: un gasto grande
-# a principio de mes no se multiplica por los días que faltan
-VENTANA_RITMO = 28
+# El ritmo del día a día sale de las últimas 4 semanas o de los últimos 3 meses, crucen o no de mes: un gasto
+# grande a principio de mes no se multiplica por los días que faltan. Con 3 meses un gasto único pesa menos
+DIAS_DEL_RITMO = {Ritmo.SEMANAS: 28, Ritmo.MESES: 91}
 # Con menos días cargados el ritmo todavía no dice nada: se proyecta con el plan
 DIAS_MINIMOS_RITMO = 5
 
@@ -24,8 +26,11 @@ def _a_pesos_enteros(centavos: float) -> int:
 class PlanDelMes:
     """Montos en centavos por día del mes. Se arma con los vencimientos del mes ya calculados."""
 
-    def __init__(self, db: Session, inicio: date, hoy: date, vencimientos: list[VencimientoOut]) -> None:
+    def __init__(
+        self, db: Session, inicio: date, hoy: date, vencimientos: list[VencimientoOut], ritmo: Ritmo = Ritmo.SEMANAS
+    ) -> None:
         self.db = db
+        self.ritmo = ritmo
         self.inicio = inicio
         self.fin = siguiente_mes(inicio)
         self.hoy = hoy
@@ -69,41 +74,79 @@ class PlanDelMes:
             )
         )
 
-    def proyeccion_por_dia(self, plan: dict[date, int]) -> dict[date, int]:
-        """Lo que se espera gastar cada día después de hoy: los fijos pendientes y el ritmo del día a día."""
-        ritmo = self._ritmo_diario()
-        if ritmo is None:
-            fijos_del_mes = sum(a_centavos(v.monto_ars) for v in self.vencimientos)
-            ritmo = (sum(plan.values()) - fijos_del_mes) / len(self.dias)
-        manana = self.hoy + timedelta(days=1)
-        proyeccion: dict[date, int] = defaultdict(int)
-        for dia in self.dias:
-            if dia >= manana:
-                proyeccion[dia] += _a_pesos_enteros(ritmo)
+    def gasto_por_venir(self, reservado_cupos: int) -> dict[date, int]:
+        """Lo que se espera gastar desde mañana, la misma cuenta para Inicio y Plan: los fijos pendientes, lo que
+        queda de los cupos y de los presupuestos, y el ritmo de las últimas 4 semanas en las categorías sin tope."""
+        manana = max(self.hoy + timedelta(days=1), self.inicio)
+        restantes = [dia for dia in self.dias if dia >= manana]
+        por_venir: dict[date, int] = defaultdict(int)
         for v in self.vencimientos:
             if not v.pagado:
-                proyeccion[max(v.fecha, manana)] += a_centavos(v.monto_ars)
-        return proyeccion
+                por_venir[max(v.fecha, manana)] += a_centavos(v.monto_ars)
+        if not restantes:
+            return por_venir
+        total = reservado_cupos + self._presupuestos_restantes() + (self._ritmo_fuera_del_plan() or 0) * len(restantes)
+        # Repartido en pesos enteros con el redondeo acumulado: la suma de los días da el total exacto
+        for n, dia in enumerate(restantes):
+            por_venir[dia] += _a_pesos_enteros(total * (n + 1) / len(restantes)) - _a_pesos_enteros(total * n / len(restantes))
+        return por_venir
 
-    def _ritmo_diario(self) -> float | None:
-        """Lo gastado por día fuera de los pagos programados en las últimas 4 semanas (o desde que usan la app,
-        si hace menos). None si llevan menos de DIAS_MINIMOS_RITMO días."""
+    def _categorias_de_gasto(self) -> list[Categoria]:
+        return list(self.db.scalars(select(Categoria).where(Categoria.tipo == TipoMovimiento.GASTO, Categoria.activa)))
+
+    def _presupuestos_restantes(self) -> int:
+        """Lo que queda de los presupuestos mensuales (las categorías con cupo van por la reserva de cupos).
+        El presupuesto incluye los fijos de la categoría: lo pendiente ya se cuenta aparte."""
+        categorias = [c for c in self._categorias_de_gasto() if c.presupuesto_centavos and not c.cupo]
+        if not categorias:
+            return 0
+        gastado = dict(
+            self.db.execute(
+                select(Movimiento.categoria_id, func.sum(Movimiento.monto_ars_centavos))
+                .where(
+                    Movimiento.categoria_id.in_([c.id for c in categorias]),
+                    Movimiento.fecha >= self.inicio, Movimiento.fecha < self.fin,
+                )
+                .group_by(Movimiento.categoria_id)
+            ).all()
+        )
+        pendiente: dict[int, int] = defaultdict(int)
+        for v in self.vencimientos:
+            if not v.pagado:
+                pendiente[v.categoria.id] += a_centavos(v.monto_ars)
+        return sum(max(0, c.presupuesto_centavos - gastado.get(c.id, 0) - pendiente[c.id]) for c in categorias)
+
+    def _ritmo_fuera_del_plan(self) -> float | None:
+        """Lo gastado por día en las categorías sin cupo ni presupuesto, fuera de los pagos programados: la mediana
+        de las semanas completas de las últimas 4 semanas o 3 meses (o desde que usan la app, si hace menos), así un
+        gasto único no cambia el ritmo. Con menos de una semana, el promedio. None con menos de DIAS_MINIMOS_RITMO días."""
         primero = self.db.scalar(select(func.min(Movimiento.fecha)))
         if primero is None:
             return None
-        desde = max(self.hoy - timedelta(days=VENTANA_RITMO - 1), primero)
+        desde = max(self.hoy - timedelta(days=DIAS_DEL_RITMO[self.ritmo] - 1), primero)
         dias = (self.hoy - desde).days + 1
         if dias < DIAS_MINIMOS_RITMO:
             return None
-        variable = self.db.scalar(
-            select(func.coalesce(func.sum(Movimiento.monto_ars_centavos), 0)).where(
-                Movimiento.tipo == TipoMovimiento.GASTO,
-                Movimiento.programado_id.is_(None),
-                Movimiento.fecha >= desde,
-                Movimiento.fecha <= self.hoy,
-            )
+        con_tope = [c.id for c in self._categorias_de_gasto() if c.cupo or c.presupuesto_centavos]
+        por_dia = dict(
+            self.db.execute(
+                select(Movimiento.fecha, func.sum(Movimiento.monto_ars_centavos))
+                .where(
+                    Movimiento.tipo == TipoMovimiento.GASTO,
+                    Movimiento.programado_id.is_(None),
+                    Movimiento.categoria_id.not_in(con_tope),
+                    Movimiento.fecha >= desde,
+                    Movimiento.fecha <= self.hoy,
+                )
+                .group_by(Movimiento.fecha)
+            ).all()
         )
-        return variable / dias
+        if dias < 7:
+            return sum(por_dia.values()) / dias
+        semanas = [
+            sum(monto for fecha, monto in por_dia.items() if 0 <= (self.hoy - fecha).days - 7 * n < 7) for n in range(dias // 7)
+        ]
+        return median(semanas) / 7
 
     def _tope_por_dia(self, c: Categoria) -> list[float]:
         if c.cupo:

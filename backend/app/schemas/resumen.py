@@ -1,4 +1,5 @@
 from datetime import date
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -6,6 +7,13 @@ from pydantic import BaseModel, Field
 from app.models import Moneda
 from app.schemas.categorias import CategoriaBreve
 from app.schemas.programados import VencimientoOut
+
+
+class Ritmo(StrEnum):
+    """De dónde sale el ritmo de gasto de las categorías sin tope: las últimas 4 semanas o los últimos 3 meses."""
+
+    SEMANAS = "semanas"
+    MESES = "meses"
 
 
 class CategoriaDelMes(BaseModel):
@@ -49,7 +57,11 @@ class ResumenOut(BaseModel):
     pendiente_ingresos: float
     pendiente_gastos: float
     reservado_cupos: float = Field(description="Lo que falta gastar de los cupos semanales hasta fin de mes")
-    proyeccion: float
+    estimado_resto: float = Field(
+        description="Lo que se estima gastar hasta fin de mes en el resto: lo que queda de los presupuestos y, en las "
+        "categorías sin tope, el ritmo de las últimas 4 semanas"
+    )
+    proyeccion: float = Field(description="Cómo cierran: lo cobrado y por cobrar menos lo gastado, lo pendiente, los cupos y el resto")
     objetivo: float | None
     objetivo_moneda: Moneda
     objetivo_ars: float | None
