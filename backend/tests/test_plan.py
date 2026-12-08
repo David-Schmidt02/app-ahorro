@@ -114,3 +114,15 @@ def test_el_ritmo_de_tres_meses_mira_mas_semanas(mes_armado):
     # 3 meses (desde el primer gasto, el 5/10: 8 semanas completas): casi todas de 10.000; la mediana, 10.000
     assert semanas["estimado_resto"] == pytest.approx(60_000 + 20_000 / 7 * 28, abs=1)
     assert meses["estimado_resto"] == pytest.approx(60_000 + 10_000 / 7 * 28, abs=1)
+
+
+def test_la_proyeccion_usa_los_ajustes_del_mes(mes_armado):
+    antes = _plan(mes_armado, date(2026, 11, 11))["gasto_proyectado"]
+    luz = next(p for p in mes_armado.get("/api/programados").json() if p["nombre"] == "Luz")
+
+    # La luz pendiente (30.000) baja a 20.000 este mes, y después no se paga
+    mes_armado.put(f"/api/programados/{luz['id']}/meses/2026-11", json={"monto": 20_000})
+    assert _plan(mes_armado, date(2026, 11, 11))["gasto_proyectado"] == antes - 10_000
+    mes_armado.put(f"/api/programados/{luz['id']}/meses/2026-11", json={"omitido": True})
+    assert _plan(mes_armado, date(2026, 11, 11))["gasto_proyectado"] == antes - 30_000
+    assert _resumen(mes_armado, date(2026, 11, 11))["pendiente_gastos"] == 0

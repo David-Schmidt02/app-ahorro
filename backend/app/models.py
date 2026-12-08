@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import Enum, ForeignKey, String, func
+from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -105,6 +105,37 @@ class Programado(Base):
     creado_en: Mapped[datetime] = mapped_column(server_default=func.now())
 
     categoria: Mapped[Categoria] = relationship(lazy="joined")
+    fila_meses: Mapped["MesesProgramado | None"] = relationship(lazy="joined", cascade="all, delete-orphan")
+    ajustes: Mapped[list["AjusteProgramado"]] = relationship(cascade="all, delete-orphan")
+
+    @property
+    def meses(self) -> list[int] | None:
+        """Los meses del año (1 a 12) en que se paga; None es todos."""
+        return [int(m) for m in self.fila_meses.meses.split(",")] if self.fila_meses else None
+
+
+class MesesProgramado(Base):
+    """Los meses del año en que se paga un fijo mensual (una cuota escolar de marzo a noviembre). En su propia
+    tabla, como el cupo semanal: una base ya desplegada no necesita ALTER."""
+
+    __tablename__ = "meses_programados"
+
+    programado_id: Mapped[int] = mapped_column(ForeignKey("programados.id", ondelete="CASCADE"), primary_key=True)
+    meses: Mapped[str] = mapped_column(String(40), comment="Números de mes separados por coma, por ejemplo 3,4,5")
+
+
+class AjusteProgramado(Base):
+    """Un fijo distinto en un solo mes: otra fecha, otro monto, o que ese mes no se paga."""
+
+    __tablename__ = "ajustes_programados"
+    __table_args__ = (UniqueConstraint("programado_id", "periodo"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    programado_id: Mapped[int] = mapped_column(ForeignKey("programados.id", ondelete="CASCADE"))
+    periodo: Mapped[date] = mapped_column(comment="Primer día del mes ajustado")
+    fecha: Mapped[date | None]
+    monto_centavos: Mapped[int | None]
+    omitido: Mapped[bool] = mapped_column(default=False)
 
 
 class Movimiento(Base):

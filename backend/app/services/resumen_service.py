@@ -77,6 +77,7 @@ class ResumenService:
             gastos_prescindibles_mes_anterior=a_pesos(prescindibles.get(anterior.strftime("%Y-%m"), 0)),
             categorias=self._categorias(inicio, pendiente_por_categoria),
             vencimientos=vencimientos,
+            salteados=self.programados.salteados(mes),
             cupos=self.cupos.de_la_semana() if es_el_mes_en_curso else None,
         )
 

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
+import Ayuda from '../componentes/Ayuda';
 import BarraMes from '../componentes/BarraMes';
 import CierreMes from '../componentes/CierreMes';
 import Cupos from '../componentes/Cupos';
 import Estado from '../componentes/Estado';
+import FormMesFijo from '../componentes/FormMesFijo';
+import Hoja from '../componentes/Hoja';
 import Evolucion from '../componentes/Evolucion';
 import Icono, { IconoCategoria } from '../componentes/Icono';
 import Indicadores from '../componentes/Indicadores';
@@ -15,7 +18,7 @@ import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
 import { useRitmo } from '../estado/useRitmo';
 import { api } from '../lib/api';
-import { cuandoVence, diaCorto, diasHasta, mesActual } from '../lib/fechas';
+import { cuandoVence, diaCorto, diasHasta, mesActual, mesDe } from '../lib/fechas';
 import { dinero, tituloVencimiento } from '../lib/formato';
 import { indicadoresDelMes } from '../lib/indicadores';
 
@@ -39,7 +42,13 @@ function Titular({ resumen, esActual, ritmo, onRitmo }) {
   return (
     <div className="titular">
       <div className="titular__cabecera">
-        <p className="titular__rotulo">{rotuloTitular(resumen, esActual)}</p>
+        <p className="titular__rotulo">
+          {rotuloTitular(resumen, esActual)}
+          <Ayuda sobre="lo que les queda">
+            Lo cobrado y por cobrar, menos lo gastado, los fijos que faltan, lo que queda de los cupos y presupuestos, y la semana típica de lo que no
+            tiene tope. Es el mismo número que el «Ahorro proyectado» de Plan › Resumen.
+          </Ayuda>
+        </p>
         {resumen.estimado_resto > 0 && <SelectorRitmo ritmo={ritmo} onElegir={onRitmo} />}
       </div>
       <p className={`titular__monto${proyeccion < 0 ? ' es-negativo' : ''}`}>{dinero(proyeccion)}</p>
@@ -61,18 +70,25 @@ function Titular({ resumen, esActual, ritmo, onRitmo }) {
 const textoVencimiento = (v) =>
   v.tipo === 'ingreso' ? cuandoVence(v.fecha).replace('vence', 'se cobra').replace('venció', 'se cobraba') : cuandoVence(v.fecha);
 
-function Vencimiento({ v }) {
-  const { abrirPago, abrirCarga, avisar } = useApp();
-  const vencido = !v.pagado && v.tipo === 'gasto' && diasHasta(v.fecha) < 0;
-  // Los vencimientos no traen el fijo entero: se busca al abrirlo
-  const editar = async () => {
+/** Abre el fijo entero para editarlo: los vencimientos no lo traen, se busca al abrirlo. */
+function useEditarFijo() {
+  const { abrirCarga, avisar } = useApp();
+  return async (programadoId) => {
     try {
-      const programado = (await api('/programados')).find((p) => p.id === v.programado_id);
+      const programado = (await api('/programados')).find((p) => p.id === programadoId);
       if (programado) abrirCarga({ programado });
     } catch (err) {
       avisar(err.message);
     }
   };
+}
+
+function Vencimiento({ v, onAjustar }) {
+  const { abrirPago } = useApp();
+  const editarFijo = useEditarFijo();
+  const vencido = !v.pagado && v.tipo === 'gasto' && diasHasta(v.fecha) < 0;
+  // Pendiente: se cambia solo este mes (o se edita el fijo desde ahí); registrado: se edita el fijo
+  const abrir = () => (v.pagado ? editarFijo(v.programado_id) : onAjustar(v));
   return (
     <li className="renglon renglon--tabla renglon--abrible">
       {v.pagado ? (
@@ -88,10 +104,18 @@ function Vencimiento({ v }) {
         />
       )}
       <span className="renglon__texto">
-        <button type="button" className="renglon__titulo renglon__abrir" title={`Editar ${tituloVencimiento(v)}`} onClick={editar}>
+        <button
+          type="button"
+          className="renglon__titulo renglon__abrir"
+          title={v.pagado ? `Editar ${tituloVencimiento(v)}` : `Cambiar ${tituloVencimiento(v)} este mes`}
+          onClick={abrir}
+        >
           {tituloVencimiento(v)}
         </button>
-        <span className={`renglon__detalle${vencido ? ' es-alerta' : ''}`}>{v.pagado ? 'Registrado' : textoVencimiento(v)}</span>
+        <span className={`renglon__detalle${vencido ? ' es-alerta' : ''}`}>
+          {v.pagado ? 'Registrado' : textoVencimiento(v)}
+          {!v.pagado && v.ajustado ? ' · cambiado este mes' : ''}
+        </span>
       </span>
       <span className="renglon__columna">
         <IconoCategoria icono={v.categoria.icono} color={v.categoria.color} tamano="chico" />
@@ -108,14 +132,28 @@ function Vencimiento({ v }) {
 // En el mes en curso se ve lo vencido y lo de los próximos días; el resto del mes queda a un toque (y en Calendario)
 const DIAS_CERCANOS = 7;
 
-function Pendientes({ vencimientos, esActual }) {
+function Pendientes({ vencimientos, salteados, esActual }) {
+  const { refrescar, avisar } = useApp();
+  const editarFijo = useEditarFijo();
   const [verPagados, setVerPagados] = useState(false);
   const [verTodos, setVerTodos] = useState(false);
+  const [verSalteados, setVerSalteados] = useState(false);
+  const [ajustando, setAjustando] = useState(null);
   const pendientes = vencimientos.filter((v) => !v.pagado);
   const pagados = vencimientos.filter((v) => v.pagado);
   const masAdelante = esActual ? pendientes.filter((v) => diasHasta(v.fecha) > DIAS_CERCANOS) : [];
   const visibles = verTodos ? pendientes : pendientes.filter((v) => !masAdelante.includes(v));
-  if (!vencimientos.length) return null;
+  if (!vencimientos.length && !salteados.length) return null;
+
+  const incluir = async (v) => {
+    try {
+      await api(`/programados/${v.programado_id}/meses/${mesDe(v.fecha)}`, { method: 'PUT', body: {} });
+      refrescar();
+      avisar(`${v.nombre}: vuelve a este mes`);
+    } catch (err) {
+      avisar(err.message);
+    }
+  };
 
   return (
     <section className="tarjeta">
@@ -139,7 +177,7 @@ function Pendientes({ vencimientos, esActual }) {
       {pendientes.length > 0 && visibles.length === 0 && <p className="tenue">Nada vencido ni para los próximos {DIAS_CERCANOS} días.</p>}
       <ul className="renglones">
         {visibles.map((v) => (
-          <Vencimiento key={v.programado_id} v={v} />
+          <Vencimiento key={v.programado_id} v={v} onAjustar={setAjustando} />
         ))}
       </ul>
       {masAdelante.length > 0 && (
@@ -150,10 +188,43 @@ function Pendientes({ vencimientos, esActual }) {
       {verPagados && (
         <ul className="renglones es-hecho">
           {pagados.map((v) => (
-            <Vencimiento key={v.programado_id} v={v} />
+            <Vencimiento key={v.programado_id} v={v} onAjustar={setAjustando} />
           ))}
         </ul>
       )}
+      {salteados.length > 0 && (
+        <button type="button" className="enlace-boton" onClick={() => setVerSalteados((x) => !x)} aria-expanded={verSalteados}>
+          {salteados.length} no se paga{salteados.length > 1 ? 'n' : ''} este mes
+        </button>
+      )}
+      {verSalteados && (
+        <ul className="renglones es-hecho">
+          {salteados.map((v) => (
+            <li key={v.programado_id} className="renglon">
+              <span className="renglon__texto">
+                <span className="renglon__titulo">{tituloVencimiento(v)}</span>
+                <span className="renglon__detalle">No se paga este mes</span>
+              </span>
+              <button type="button" className="boton boton--chico" onClick={() => incluir(v)}>
+                Volver a incluir
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Hoja titulo={ajustando ? `${tituloVencimiento(ajustando)} este mes` : ''} abierta={Boolean(ajustando)} onCerrar={() => setAjustando(null)}>
+        {ajustando && (
+          <FormMesFijo
+            key={ajustando.programado_id}
+            vencimiento={ajustando}
+            onListo={() => setAjustando(null)}
+            onEditarFijo={() => {
+              setAjustando(null);
+              editarFijo(ajustando.programado_id);
+            }}
+          />
+        )}
+      </Hoja>
     </section>
   );
 }
@@ -222,7 +293,7 @@ export default function Inicio() {
                 <Torta categorias={resumen.categorias} onElegir={(ids) => ids && navegar(`/movimientos?categoria=${ids.join(',')}`)} />
               </div>
               <div className="tablero__celda celda-pendientes tablero__celda--ancho" style={{ '--orden': 4, '--orden-escritorio': 6 }}>
-                <Pendientes vencimientos={resumen.vencimientos} esActual={esActual} />
+                <Pendientes vencimientos={resumen.vencimientos} salteados={resumen.salteados} esActual={esActual} />
               </div>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { DIAS_CORTOS, ayer, diasDelMes, fechaLegible, hoy, mesDe, nombreMes, primerDiaSemana, sumarMeses } from '../lib/fechas';
+import { DIAS_CORTOS, MESES_CORTOS, ayer, diasDelMes, fechaLegible, hoy, mesDe, nombreMes, primerDiaSemana, sumarMeses } from '../lib/fechas';
 import { moverEnGrilla } from '../lib/teclado';
 import Desplegable from './Desplegable';
 import Icono, { IconoCategoria } from './Icono';
@@ -164,5 +164,34 @@ export function SelectorDia({ etiqueta, valor, onCambio }) {
         />
       )}
     </Desplegable>
+  );
+}
+
+/** Los meses del año en que se paga algo mensual: todos (null) o algunos, como una cuota de marzo a noviembre. `onCambio` es un setState. */
+export function SelectorMeses({ valor, onCambio }) {
+  const algunos = valor !== null;
+  // A partir del valor previo: varios toques seguidos no se pisan
+  const alternar = (n) => onCambio((previo) => (previo.includes(n) ? previo.filter((m) => m !== n) : [...previo, n].sort((a, b) => a - b)));
+  return (
+    <fieldset className="campo">
+      <legend>Se paga</legend>
+      <div className="segmentado segmentado--chico segmentado--ancho" role="group" aria-label="Meses en que se paga">
+        <button type="button" aria-pressed={!algunos} onClick={() => onCambio(null)}>
+          Todos los meses
+        </button>
+        <button type="button" aria-pressed={algunos} onClick={() => onCambio(algunos ? valor : [])}>
+          Algunos meses
+        </button>
+      </div>
+      {algunos && (
+        <div className="meses-del-anio" role="group" aria-label="Meses">
+          {MESES_CORTOS.map((nombre, i) => (
+            <button key={nombre} type="button" className="chip chip--chico" aria-pressed={valor.includes(i + 1)} onClick={() => alternar(i + 1)}>
+              {nombre}
+            </button>
+          ))}
+        </div>
+      )}
+    </fieldset>
   );
 }

@@ -1,4 +1,6 @@
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** Ene, Feb…: para elegir meses del año. */
+export const MESES_CORTOS = MESES.map((m) => m.charAt(0).toUpperCase() + m.slice(1, 3));
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 export const DIAS_CORTOS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
@@ -87,4 +89,11 @@ export function fechaLegible(iso) {
   const fecha = deISO(iso);
   const larga = `${DIAS[fecha.getDay()]} ${fecha.getDate()} de ${nombreMes(mesDe(iso))}`;
   return relativa ? `${relativa}, ${larga}` : larga;
+}
+
+/** Los meses en que se paga algo, en palabras: «De marzo a noviembre» si son seguidos, si no «Ene, Abr, Jul». */
+export function describirMeses(meses) {
+  const seguidos = meses.every((m, i) => i === 0 || m === meses[i - 1] + 1);
+  if (seguidos && meses.length > 1) return `De ${MESES[meses[0] - 1]} a ${MESES[meses.at(-1) - 1]}`;
+  return meses.map((m) => MESES_CORTOS[m - 1]).join(', ');
 }

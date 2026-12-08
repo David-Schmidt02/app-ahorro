@@ -6,6 +6,7 @@ import Filtros, { GrupoFiltro } from '../componentes/Filtros';
 import Hoja from '../componentes/Hoja';
 import Icono, { IconoCategoria } from '../componentes/Icono';
 import Indicadores from '../componentes/Indicadores';
+import Ayuda from '../componentes/Ayuda';
 import CabeceraPlan from '../componentes/CabeceraPlan';
 import { SelectorCategoria } from '../componentes/Selectores';
 import { useApp } from '../estado/contextos';
@@ -39,7 +40,13 @@ function Aporte({ datos }) {
 
   return (
     <section className="tarjeta">
-      <h2 className="tarjeta__titulo">Lo que aportan al ahorro en {nombreMesSolo(datos.mes)}</h2>
+      <h2 className="tarjeta__titulo">
+        Lo que aportan al ahorro en {nombreMesSolo(datos.mes)}
+        <Ayuda sobre="lo que aportan los cupos">
+          Lo que sobró de los cupos en las semanas que ya terminaron: va al ahorro. Si se pasaron, resta. Los presupuestos por mes no aportan semana a
+          semana.
+        </Ayuda>
+      </h2>
       {terminadas === 0 ? (
         <p className="tenue">Cuando termine la primera semana se ve acá lo que aportan.</p>
       ) : (
@@ -219,11 +226,33 @@ function FormTope({ categoria, categorias, onListo }) {
   );
 }
 
-function ListaTopes({ categorias, onEditar, onNuevo }) {
+/** Lo gastado en el mes contra el tope del mes: los cupos suman sus semanas; los presupuestos, lo de la categoría. */
+function usoDelMes(datos, resumen) {
+  const uso = new Map();
+  for (const c of datos.cupos) {
+    uso.set(c.categoria.id, {
+      gastado: c.semanas.reduce((suma, s) => suma + s.gastado, 0),
+      tope: c.semanas.reduce((suma, s) => suma + s.cupo, 0),
+    });
+  }
+  for (const c of resumen?.categorias ?? []) {
+    if (c.presupuesto) uso.set(c.categoria.id, { gastado: c.gastado, tope: c.presupuesto });
+  }
+  return uso;
+}
+
+function ListaTopes({ categorias, uso, mes, onEditar, onNuevo }) {
   return (
     <section className="tarjeta">
       <header className="tarjeta__cabecera">
-        <h2 className="tarjeta__titulo">Topes</h2>
+        <h2 className="tarjeta__titulo">
+          Topes
+          <Ayuda sobre="un tope">
+            Lo máximo que quieren gastar en una categoría, de una de dos formas. <strong>Cupo por semana</strong>: plata para cada semana; si se
+            pasan, se descuenta de la siguiente y lo que sobra va al ahorro. <strong>Presupuesto por mes</strong>: un máximo para todo el mes, con los
+            fijos de la categoría incluidos. Lo que no tiene tope se estima con la semana típica.
+          </Ayuda>
+        </h2>
         <button type="button" className="boton boton--chico" onClick={onNuevo}>
           <Icono nombre="mas" tamano={16} grosor={2.4} /> Agregar
         </button>
@@ -231,13 +260,23 @@ function ListaTopes({ categorias, onEditar, onNuevo }) {
       <ul className="renglones">
         {categorias.map((c) => {
           const tope = topeDe(c);
+          const usado = uso.get(c.id);
+          const pasado = usado && usado.gastado > usado.tope;
           return (
             <li key={c.id}>
               <button type="button" className="renglon renglon--boton" onClick={() => onEditar(c)}>
                 <IconoCategoria icono={c.icono} color={c.color} />
                 <span className="renglon__texto">
                   <span className="renglon__titulo">{c.nombre}</span>
-                  <span className="renglon__detalle">{tope.periodo === 'semana' ? 'Cupo semanal' : 'Presupuesto mensual'}</span>
+                  <span className={`renglon__detalle${pasado ? ' es-alerta' : ''}`}>
+                    {tope.periodo === 'semana' ? 'Cupo semanal' : 'Presupuesto mensual'}
+                    {usado && ` · en ${nombreMesSolo(mes)}, ${dinero(usado.gastado)} de ${dinero(usado.tope)}`}
+                  </span>
+                  {usado && (
+                    <span className={`mini-barra${pasado ? ' es-pasada' : ''}`} style={{ '--color': c.color }} aria-hidden="true">
+                      <span style={{ width: `${Math.min(usado.gastado / Math.max(usado.tope, 1), 1) * 100}%` }} />
+                    </span>
+                  )}
                 </span>
                 <span className="importe">
                   {dinero(tope.monto)} por {tope.periodo}
@@ -260,6 +299,7 @@ export default function PlanCupos() {
   const { mes } = useApp();
   const { datos, error, reintentar } = useApi(`/cupos?mes=${mes}`);
   const { datos: categorias } = useApi('/categorias');
+  const { datos: resumen } = useApi(`/resumen?mes=${mes}`);
   const [parametros, setParametros] = useSearchParams();
   const [hoja, setHoja] = useState(null);
   const deGasto = (categorias ?? []).filter((c) => c.tipo === 'gasto' && c.activa);
@@ -292,7 +332,7 @@ export default function PlanCupos() {
             <div className="dos-columnas dos-columnas--parejas pantalla">
               <div className="pila">
                 {datos.cupos.length > 0 && <Aporte datos={datos} />}
-                <ListaTopes categorias={conTope} onEditar={editar} onNuevo={nuevo} />
+                <ListaTopes categorias={conTope} uso={usoDelMes(datos, resumen)} mes={mes} onEditar={editar} onNuevo={nuevo} />
               </div>
               {datos.cupos.length > 0 && (
                 <div className="pila">

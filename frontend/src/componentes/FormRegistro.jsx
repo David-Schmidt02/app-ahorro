@@ -6,7 +6,7 @@ import { hoy, mesActual, nombreMes, nombreMesSolo, sumarMeses } from '../lib/fec
 import { dinero, montoATexto, parsearMonto } from '../lib/formato';
 import CampoMonto from './CampoMonto';
 import Icono from './Icono';
-import { SelectorCategoria, SelectorDia, SelectorFecha } from './Selectores';
+import { SelectorCategoria, SelectorDia, SelectorFecha, SelectorMeses } from './Selectores';
 
 const CLAVE_ULTIMA = 'ahorro.ultima-categoria';
 
@@ -55,6 +55,7 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
   const [fecha, setFecha] = useState(movimiento?.fecha ?? programado?.fecha ?? hoy());
   const [dia, setDia] = useState(programado?.dia ?? Number(hoy().slice(8)));
   const [cuotas, setCuotas] = useState(programado?.cuotas ?? 6);
+  const [meses, setMeses] = useState(programado?.meses ?? null);
   // null = automático: este mes si el día todavía no pasó, si no el próximo
   const [desdeElegido, setDesdeElegido] = useState(null);
   const [error, setError] = useState(null);
@@ -98,6 +99,7 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
     if (!valor) return setError('Ingresá un monto mayor a cero');
     if (!categoria) return setError('Elegí una categoría');
     if (enCuotas && !editando && !(Number(cuotas) >= 2 && Number(cuotas) <= 72)) return setError('Las cuotas van de 2 a 72');
+    if (modo === 'mensual' && meses?.length === 0) return setError('Elegí al menos un mes, o «Todos los meses»');
     if (!editando) recordarCategoria(tipo, categoria.id);
     const comunes = { monto: valor, moneda, categoria_id: categoria.id };
 
@@ -107,7 +109,7 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
       return enviar('POST', '/movimientos', { ...cuerpo, tipo }, esGasto ? 'Gasto guardado' : 'Ingreso guardado');
     }
     const titulo = nombre.trim() || categoria.nombre;
-    const cuando = seRepite ? { dia } : { fecha };
+    const cuando = seRepite ? { dia, ...(modo === 'mensual' && { meses }) } : { fecha };
     if (programado) return enviar('PATCH', `/programados/${programado.id}`, { ...comunes, nombre: titulo, ...cuando }, 'Cambios guardados');
     return enviar(
       'POST',
@@ -172,6 +174,7 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
       {ahora && <SelectorFecha valor={fecha} onCambio={setFecha} atajos />}
       {modo === 'unica' && <SelectorFecha etiqueta={esGasto ? 'Fecha del pago' : 'Fecha del cobro'} valor={fecha} onCambio={setFecha} />}
       {seRepite && <SelectorDia etiqueta={esGasto ? 'Vence' : 'Se cobra'} valor={dia} onCambio={setDia} />}
+      {modo === 'mensual' && <SelectorMeses valor={meses} onCambio={setMeses} />}
 
       {seRepite && !editando && (
         <div className="campos-en-fila">
