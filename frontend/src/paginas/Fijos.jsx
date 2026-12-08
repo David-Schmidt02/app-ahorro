@@ -1,9 +1,9 @@
 import Estado from '../componentes/Estado';
 import Icono, { IconoCategoria } from '../componentes/Icono';
-import PestanasPlan from '../componentes/PestanasPlan';
+import CabeceraPlan from '../componentes/CabeceraPlan';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
-import { diaCorto, diasHasta, mesActual, nombreMes, nombreMesSolo } from '../lib/fechas';
+import { diaCorto, diasHasta, nombreMes, nombreMesSolo } from '../lib/fechas';
 import { dinero } from '../lib/formato';
 
 const ESTADOS = {
@@ -23,15 +23,23 @@ function estadoDelMes(programado, vencimientos) {
 /** Estado de este mes; en las cuotas, con el número de cuota. */
 const textoEstado = (estado, v) => (v.cuotas ? `Cuota ${v.cuota}/${v.cuotas} · ${estado.texto}` : estado.texto);
 
-function Lista({ titulo, programados, vencimientos, onElegir, cuando, llena = false }) {
-  if (!programados.length) return null;
+function Lista({ titulo, programados, vencimientos, mes, onElegir, onNuevo, cuando, llena = false }) {
+  if (!programados.length && !onNuevo) return null;
   const total = programados.filter((p) => p.moneda === 'ARS').reduce((suma, p) => suma + p.monto, 0);
   return (
     <section className={`tarjeta${llena ? ' tarjeta--llena' : ''}`}>
       <header className="tarjeta__cabecera">
         <h2 className="tarjeta__titulo">{titulo}</h2>
-        {total > 0 && <span className="importe tenue">{dinero(total)}</span>}
+        <div className="tarjeta__extremo">
+          {total > 0 && <span className="importe tenue">{dinero(total)}</span>}
+          {onNuevo && (
+            <button type="button" className="boton boton--chico" onClick={onNuevo}>
+              <Icono nombre="mas" tamano={16} grosor={2.4} /> Nuevo
+            </button>
+          )}
+        </div>
       </header>
+      {programados.length === 0 && <p className="tenue">Todavía no hay ninguno.</p>}
       <ul className={`renglones${llena ? ' desplazable' : ''}`}>
         {programados.map((p) => {
           const estado = estadoDelMes(p, vencimientos);
@@ -48,7 +56,7 @@ function Lista({ titulo, programados, vencimientos, onElegir, cuando, llena = fa
                   </span>
                 </span>
                 <span className="renglon__columna">{p.categoria.nombre}</span>
-                <span className={`renglon__columna ${estado?.clase ?? ''}`} title={estado ? `${nombreMesSolo(mesActual())}: ${estado.texto}` : undefined}>
+                <span className={`renglon__columna ${estado?.clase ?? ''}`} title={estado ? `${nombreMesSolo(mes)}: ${estado.texto}` : undefined}>
                   {estado ? textoEstado(estado, vencimientos.get(p.id)) : '—'}
                 </span>
                 <span className={`importe${p.moneda === 'USD' ? ' es-usd' : ''}${p.tipo === 'ingreso' ? ' es-ingreso' : ''}`}>
@@ -65,30 +73,23 @@ function Lista({ titulo, programados, vencimientos, onElegir, cuando, llena = fa
 
 export default function Fijos() {
   const { datos: programados, error, reintentar } = useApi('/programados');
-  const { abrirCarga } = useApp();
-  const actual = mesActual();
+  const { mes, abrirCarga } = useApp();
 
-  const vigente = (p) => !p.hasta || p.hasta >= actual;
+  const vigente = (p) => !p.hasta || p.hasta >= mes;
   const mensuales = (programados ?? []).filter((p) => p.frecuencia === 'mensual' && !p.cuotas && vigente(p));
   const enCuotas = (programados ?? []).filter((p) => p.cuotas && vigente(p));
   const unicos = (programados ?? []).filter((p) => p.frecuencia === 'unica' && diasHasta(p.fecha) >= -31);
   const terminados = (programados ?? []).filter((p) => p.frecuencia === 'mensual' && !vigente(p));
-  const { datos: delMes } = useApi(`/programados/vencimientos?mes=${actual}`);
+  const { datos: delMes } = useApi(`/programados/vencimientos?mes=${mes}`);
   const vencimientos = new Map((delMes ?? []).map((v) => [v.programado_id, v]));
   const elegir = (programado) => abrirCarga({ programado });
-  const nuevo = () => abrirCarga({ modo: 'mensual' });
-  const comunes = { vencimientos, onElegir: elegir };
+  const nuevo = (tipo = 'gasto') => abrirCarga({ modo: 'mensual', tipo });
+  const comunes = { vencimientos, mes, onElegir: elegir };
   const mensual = (p) => `Todos los meses, día ${p.dia}`;
 
   return (
     <>
-      <header className="cabecera">
-        <h1 className="sr-solo">Fijos</h1>
-        <PestanasPlan />
-        <button type="button" className="boton boton--principal boton--chico" onClick={nuevo}>
-          <Icono nombre="mas" tamano={18} grosor={2.4} /> Nuevo
-        </button>
-      </header>
+      <CabeceraPlan />
       <p className="intro">
         Lo que se paga o se cobra todos los meses, las compras en cuotas y los pagos únicos que ya saben que vienen. Aparecen en Inicio y en el Calendario para
         marcarlos cuando se pagan.
@@ -97,17 +98,26 @@ export default function Fijos() {
         {programados?.length === 0 ? (
           <div className="tarjeta vacio">
             <p>Empiecen por el alquiler, las expensas, los servicios y el sueldo.</p>
-            <button type="button" className="boton boton--principal" onClick={nuevo}>
+            <button type="button" className="boton boton--principal" onClick={() => nuevo()}>
               Programar el primero
             </button>
           </div>
         ) : (
           <div className="dos-columnas dos-columnas--parejas pantalla">
             <div className="pila">
-              <Lista titulo="Pagos mensuales" programados={mensuales.filter((p) => p.tipo === 'gasto')} cuando={mensual} llena {...comunes} />
+              <Lista titulo="Pagos mensuales" programados={mensuales.filter((p) => p.tipo === 'gasto')}
+                cuando={mensual}
+                onNuevo={() => nuevo('gasto')}
+                llena
+                {...comunes}
+              />
             </div>
             <div className="pila">
-              <Lista titulo="Cobros mensuales" programados={mensuales.filter((p) => p.tipo === 'ingreso')} cuando={mensual} {...comunes} />
+              <Lista titulo="Cobros mensuales" programados={mensuales.filter((p) => p.tipo === 'ingreso')}
+                cuando={mensual}
+                onNuevo={() => nuevo('ingreso')}
+                {...comunes}
+              />
               <Lista titulo="En cuotas" programados={enCuotas} cuando={(p) => `${p.cuotas} cuotas, hasta ${nombreMes(p.hasta)}`} {...comunes} />
               <Lista titulo="Una sola vez" programados={unicos} cuando={(p) => `El ${diaCorto(p.fecha)}`} {...comunes} />
               <Lista titulo="Terminados" programados={terminados} cuando={(p) => `Terminó en ${nombreMes(p.hasta)}`} {...comunes} />

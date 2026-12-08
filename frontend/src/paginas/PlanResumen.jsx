@@ -1,18 +1,26 @@
+import { Link } from 'react-router-dom';
+import CabeceraPlan from '../componentes/CabeceraPlan';
 import Estado from '../componentes/Estado';
 import Grafico, { Leyenda, SelectorTipo, Tabla } from '../componentes/Grafico';
-import PestanasPlan from '../componentes/PestanasPlan';
-import SelectorMes from '../componentes/SelectorMes';
+import { IconoCategoria } from '../componentes/Icono';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
 import { useRecordado } from '../estado/useRecordado';
-import { deISO, diaLargo, hoy, nombreMesSolo } from '../lib/fechas';
+import { deISO, diaLargo, hoy, mesActual, nombreMes, nombreMesSolo, sumarMeses } from '../lib/fechas';
 import { dinero } from '../lib/formato';
 
 const SERIES = [
   { clave: 'gastado', nombre: 'Gastado', nombreEstimado: 'Proyectado' },
   { clave: 'plan', nombre: 'Plan', forma: 'linea' },
 ];
+const SERIES_TIPO = [
+  { clave: 'necesario', nombre: 'Necesario' },
+  { clave: 'prescindible', nombre: 'Prescindible' },
+];
+const MESES_TENDENCIA = 6;
+const MAXIMO_CAMBIOS = 6;
 const capitalizar = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
+const porcentaje = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 0 });
 
 function Kpi({ titulo, monto, notas }) {
   return (
@@ -102,6 +110,119 @@ function PlanContraGastado({ datos }) {
   );
 }
 
+/** Lo gastado de cada mes partido en necesario y prescindible, para ver si lo evitable crece o baja. */
+function NecesarioYPrescindible({ mes }) {
+  const { datos } = useApi(`/evolucion?hasta=${mes}&meses=${MESES_TENDENCIA}`);
+  if (!datos) return null;
+  const conMarcas = datos.meses.some((m) => m.prescindibles > 0);
+  const puntos = datos.meses.map((m) => ({
+    clave: m.mes,
+    eje: capitalizar(nombreMesSolo(m.mes).slice(0, 3)),
+    titulo: capitalizar(nombreMes(m.mes)),
+    valores: { necesario: m.gastos - m.prescindibles, prescindible: m.prescindibles },
+    resaltado: m.mes === mes,
+  }));
+  const [antes, elegido] = datos.meses.slice(-2);
+  const parte = (m) => porcentaje.format(m.prescindibles / m.gastos);
+  const enCurso = mes === mesActual();
+
+  return (
+    <section className="tarjeta">
+      <h2 className="tarjeta__titulo">Necesario y prescindible, mes a mes</h2>
+      {!conMarcas ? (
+        <p className="tenue">
+          Marquen en <Link to="/movimientos?vista=categorias">Movimientos › Categorías</Link> cuáles son prescindibles (salidas, ropa, gustos) para ver acá cuánto pesan.
+        </p>
+      ) : (
+        <>
+          {antes.gastos > 0 && elegido.gastos > 0 && (
+            <p className="tenue">
+              Lo prescindible fue el {parte(antes)} del gasto en {nombreMesSolo(antes.mes)} y {enCurso ? 'es' : 'fue'} el {parte(elegido)} en{' '}
+              {enCurso ? 'lo que va de ' : ''}
+              {nombreMesSolo(elegido.mes)}.
+            </p>
+          )}
+          <Leyenda items={SERIES_TIPO} />
+          <Grafico
+            puntos={puntos}
+            series={SERIES_TIPO}
+            tipo="barras"
+            apilado
+            conPorcentaje
+            descripcion={`Gasto de los últimos ${MESES_TENDENCIA} meses, partido en necesario y prescindible.`}
+          />
+          <Tabla puntos={puntos} series={SERIES_TIPO} rotulo="Mes" />
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Suma lo gastado por categoría sin los fijos, hasta el día `tope` del mes (todo el mes si es null). */
+function porCategoria(movimientos, tope) {
+  const suma = new Map();
+  for (const m of movimientos) {
+    if (m.programado_id || (tope !== null && Number(m.fecha.slice(8)) > tope)) continue;
+    const previo = suma.get(m.categoria.id) ?? { categoria: m.categoria, monto: 0 };
+    suma.set(m.categoria.id, { ...previo, monto: previo.monto + m.monto_ars });
+  }
+  return suma;
+}
+
+/** Las categorías cuyo gasto variable más cambió contra el mes anterior; en el mes en curso, hasta el mismo día. */
+function QueCambio({ mes }) {
+  const anterior = sumarMeses(mes, -1);
+  const { datos: ahora } = useApi(`/movimientos?mes=${mes}&tipo=gasto`);
+  const { datos: antes } = useApi(`/movimientos?mes=${anterior}&tipo=gasto`);
+  if (!ahora || !antes) return null;
+  const enCurso = mes === mesActual();
+  const tope = enCurso ? Number(hoy().slice(8)) : null;
+  const [deAhora, deAntes] = [porCategoria(ahora, tope), porCategoria(antes, tope)];
+  const cambios = [...new Set([...deAhora.keys(), ...deAntes.keys()])]
+    .map((id) => {
+      const [a, b] = [deAhora.get(id), deAntes.get(id)];
+      return { categoria: (a ?? b).categoria, ahora: a?.monto ?? 0, antes: b?.monto ?? 0 };
+    })
+    .map((c) => ({ ...c, diferencia: c.ahora - c.antes }))
+    .filter((c) => Math.abs(c.diferencia) >= 1)
+    .sort((x, y) => Math.abs(y.diferencia) - Math.abs(x.diferencia))
+    .slice(0, MAXIMO_CAMBIOS);
+  const mayor = Math.max(...cambios.map((c) => Math.abs(c.diferencia)), 1);
+
+  return (
+    <section className="tarjeta">
+      <header className="tarjeta__cabecera">
+        <h2 className="tarjeta__titulo">Qué cambió contra {nombreMesSolo(anterior)}</h2>
+        <span className="tenue">{enCurso ? `Del 1 al ${tope}, sin fijos` : 'Sin fijos'}</span>
+      </header>
+      {cambios.length === 0 ? (
+        <p className="tenue">Gastaron lo mismo en cada categoría.</p>
+      ) : (
+        <ul className="cambios">
+          {cambios.map((c) => (
+            <li key={c.categoria.id} className="cambio">
+              <IconoCategoria icono={c.categoria.icono} color={c.categoria.color} />
+              <span className="cambio__texto">
+                <span>{c.categoria.nombre}</span>
+                <span className="tenue">
+                  {dinero(c.antes)} → {dinero(c.ahora)}
+                </span>
+              </span>
+              <span className="cambio__pista" aria-hidden="true">
+                <span
+                  className={`cambio__barra ${c.diferencia > 0 ? 'es-suba' : 'es-baja'}`}
+                  style={{ width: `${(Math.abs(c.diferencia) / mayor) * 50}%` }}
+                />
+              </span>
+              <span className={`importe ${c.diferencia > 0 ? 'es-alerta' : 'es-bien'}`}>{dinero(c.diferencia, 'ARS', { signo: true })}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Plan › Resumen: cuánto ahorrarían con el plan del mes y cuánto van logrando, con el plan contra lo gastado día a día. */
 export default function PlanResumen() {
   const { mes } = useApp();
@@ -109,15 +230,16 @@ export default function PlanResumen() {
 
   return (
     <>
-      <header className="cabecera">
-        <SelectorMes />
-        <PestanasPlan />
-      </header>
+      <CabeceraPlan />
       <Estado datos={datos} error={error} reintentar={reintentar}>
         {datos && (
           <div className="pila pantalla plan-resumen">
             <Kpis datos={datos} />
             <PlanContraGastado datos={datos} />
+            <div className="dos-columnas dos-columnas--parejas">
+              <NecesarioYPrescindible mes={mes} />
+              <QueCambio mes={mes} />
+            </div>
           </div>
         )}
       </Estado>

@@ -20,6 +20,7 @@
   --serie-ingresos: #16865a;
   --serie-gastos: #2443c4;
   --serie-ahorro: #c98418;
+  --serie-prescindible: #c2417a;
 
   --f-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
   --f-texto: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', ui-sans-serif, system-ui, sans-serif;
@@ -58,6 +59,7 @@
     --serie-ingresos: #35a370;
     --serie-gastos: #6f86ee;
     --serie-ahorro: #c28724;
+    --serie-prescindible: #e87ba4;
     color-scheme: dark;
 }
 
@@ -480,6 +482,12 @@ a {
   gap: var(--espacio-2) var(--espacio-3);
 }
 
+.tarjeta__extremo {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
 .tarjeta__titulo {
   font-family: var(--f-display);
   font-size: 19px;
@@ -682,6 +690,119 @@ a {
   font-size: clamp(12px, 4.4cqi, 15px);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* ---------- Qué cambió contra el mes anterior ---------- */
+
+.cambios {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cambio {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.2fr) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.cambio__texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.cambio__texto .tenue {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barra centrada: lo que subió crece a la derecha, lo que bajó a la izquierda */
+.cambio__pista {
+  position: relative;
+  height: 10px;
+}
+
+.cambio__pista::before {
+  content: '';
+  position: absolute;
+  inset: -3px auto -3px 50%;
+  width: 1px;
+  background: var(--renglon);
+}
+
+.cambio__barra {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+}
+
+.cambio__barra.es-suba {
+  left: 50%;
+  background: var(--margen);
+}
+
+.cambio__barra.es-baja {
+  right: 50%;
+  background: var(--verde);
+}
+
+.cambio .importe {
+  font-size: 14px;
+  text-align: right;
+}
+
+.cambio__texto .tenue {
+  white-space: nowrap;
+}
+
+/* En una tarjeta angosta el importe en color alcanza: la barra no entra */
+@container (max-width: 480px) {
+  .cambio {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .cambio__pista {
+    display: none;
+  }
+}
+
+/* ---------- Lo prescindible del mes ---------- */
+
+.prescindible {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.prescindible__cifra strong {
+  font-family: var(--f-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.prescindible__barra {
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--serie-gastos) 22%, transparent);
+  overflow: hidden;
+}
+
+.prescindible__barra > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--serie-prescindible);
+}
+
+.prescindible__nota {
+  font-size: 13px;
 }
 
 /* ---------- Cierre del mes ---------- */
@@ -1451,6 +1572,15 @@ input[type='checkbox'] {
   animation: subir 0.22s ease-out;
 }
 
+/* Con una hoja abierta la página de atrás queda quieta */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.hoja {
+  overscroll-behavior: contain;
+}
+
 .hoja::backdrop {
   background: rgb(14 21 34 / 45%);
 }
@@ -1486,6 +1616,38 @@ input[type='checkbox'] {
     max-width: 500px;
     margin: auto;
     border-radius: 18px;
+  }
+}
+
+/* En escritorio el formulario de categoría va en dos columnas: nombre e íconos a la izquierda, el resto a la derecha */
+@media (min-width: 880px) {
+  .hoja.hoja--ancha {
+    max-width: 860px;
+  }
+
+  .hoja--ancha .formulario {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-auto-flow: dense;
+    align-items: start;
+    gap: 16px 32px;
+  }
+
+  .hoja--ancha .formulario > * {
+    grid-column: 2;
+  }
+
+  .hoja--ancha .formulario > .vista-previa-categoria,
+  .hoja--ancha .formulario > .campo--iconos {
+    grid-column: 1;
+  }
+
+  .hoja--ancha .formulario > .campo--iconos {
+    grid-row: 2 / span 6;
+  }
+
+  .hoja--ancha .campo--iconos .selector-iconos-grupos {
+    max-height: 420px;
   }
 }
 
@@ -1674,6 +1836,14 @@ input[type='checkbox'] {
   color: var(--serie-gastos);
 }
 
+.serie--necesario {
+  color: var(--serie-gastos);
+}
+
+.serie--prescindible {
+  color: var(--serie-prescindible);
+}
+
 .serie--plan {
   color: var(--verde);
 }
@@ -1819,6 +1989,17 @@ input[type='checkbox'] {
   font-size: 13.5px;
 }
 
+.tooltip__fila .clave-linea {
+  flex-shrink: 0;
+}
+
+.tooltip__parte {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--tinta-3);
+  font-variant-numeric: tabular-nums;
+}
+
 .tooltip__fila strong {
   font-variant-numeric: tabular-nums;
 }
@@ -1885,6 +2066,55 @@ input[type='checkbox'] {
 .grafico-torta__rotulo {
   fill: var(--tinta-2);
   font-size: 12.5px;
+}
+
+.grafico-torta__figura {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.anillo--necesario {
+  fill: var(--tinta-3);
+  stroke: var(--tinta-3);
+  background: var(--tinta-3);
+}
+
+.anillo--prescindible {
+  fill: var(--serie-prescindible);
+  stroke: var(--serie-prescindible);
+  background: var(--serie-prescindible);
+}
+
+circle.anillo {
+  fill: none;
+}
+
+path.anillo {
+  stroke: none;
+}
+
+.grafico-torta__reparto {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  font-size: 13px;
+  color: var(--tinta-2);
+}
+
+.grafico-torta__reparto > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.grafico-torta__reparto .muestra {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
 }
 
 
@@ -2264,7 +2494,7 @@ input[type='checkbox'] {
   }
 
   .renglon--categoria {
-    grid-template-columns: 38px minmax(0, 1fr) 104px 104px 20px;
+    grid-template-columns: 38px minmax(0, 1fr) 104px 124px 20px;
     column-gap: var(--espacio-3);
   }
 
@@ -2360,7 +2590,7 @@ input[type='checkbox'] {
 
 .cupos {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: var(--espacio-3) var(--espacio-5);
   margin: 0;
   padding: 0;
@@ -2759,6 +2989,17 @@ input[type='checkbox'] {
     grid-column: 1 / -1;
   }
 
+  /* Las tarjetas a media columna (el cierre, pocos cupos) llenan los huecos que dejan entre ellas */
+  .tablero--parejo {
+    grid-auto-flow: row dense;
+  }
+
+  /* Con una sola tarjeta a media columna (el cierre o pocos cupos), va debajo del mes y la torta ocupa las dos filas */
+  .tablero--parejo:has(.celda-cierre > *):not(:has(.celda-cupos.tablero__celda--media > *)) .celda-torta,
+  .tablero--parejo:not(:has(.celda-cierre > *)):has(.celda-cupos.tablero__celda--media > *) .celda-torta {
+    grid-row: span 2;
+  }
+
   /* En Fijos, Ajustes y Categorías, la última tarjeta visible de cada columna acompaña el alto de su vecina */
   .dos-columnas--parejas > .pila > .tarjeta:not(.solo-celular):not(:has(~ .tarjeta:not(.solo-celular))) {
     flex: 1 1 auto;
@@ -2790,7 +3031,8 @@ input[type='checkbox'] {
     align-items: stretch;
   }
 
-  .tablero--parejo.pantalla {
+  .tablero--parejo.pantalla,
+  .plan-resumen.pantalla {
     overflow-y: auto;
     margin: -8px;
     padding: 8px;

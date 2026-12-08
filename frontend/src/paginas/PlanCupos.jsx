@@ -5,9 +5,8 @@ import Estado from '../componentes/Estado';
 import Filtros, { GrupoFiltro } from '../componentes/Filtros';
 import Hoja from '../componentes/Hoja';
 import Icono, { IconoCategoria } from '../componentes/Icono';
-import PestanasPlan from '../componentes/PestanasPlan';
+import CabeceraPlan from '../componentes/CabeceraPlan';
 import { SelectorCategoria } from '../componentes/Selectores';
-import SelectorMes from '../componentes/SelectorMes';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
 import { usePantallaAngosta } from '../estado/usePantallaAngosta';
@@ -247,10 +246,7 @@ export default function PlanCupos() {
 
   return (
     <>
-      <header className="cabecera">
-        <SelectorMes />
-        <PestanasPlan />
-      </header>
+      <CabeceraPlan />
       <Estado datos={datos} error={error} reintentar={reintentar}>
         {datos?.cupos.length === 0 ? (
           <div className="tarjeta vacio">

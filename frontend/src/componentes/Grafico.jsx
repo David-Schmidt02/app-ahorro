@@ -3,6 +3,8 @@ import { useAncho } from '../estado/useAncho';
 import { dinero } from '../lib/formato';
 import Icono from './Icono';
 
+const porcentaje = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 0 });
+
 const ALTO = 220;
 const MARGEN = { arriba: 16, derecha: 16, abajo: 28, izquierda: 64 };
 const ANCHO_ETIQUETA = 34;
@@ -49,8 +51,9 @@ function areasDeExceso(tramos) {
  * `apilado`: las series se suman en una sola barra (gasto del día a día + fijos).
  * `referencia`: monto de la línea horizontal (objetivo o promedio); su nombre va en la leyenda.
  * `exceso`: { serie, limite }: lo que `serie` pasa por encima de `limite` va en rojo.
+ * `conPorcentaje`: con `apilado`, el tooltip dice qué parte del total es cada serie.
  */
-export default function Grafico({ puntos, series, tipo, apilado = false, referencia = null, exceso = null, descripcion }) {
+export default function Grafico({ puntos, series, tipo, apilado = false, referencia = null, exceso = null, conPorcentaje = false, descripcion }) {
   const [ref, ancho] = useAncho();
   const [indice, setIndice] = useState(null);
   const n = puntos.length;
@@ -150,7 +153,8 @@ export default function Grafico({ puntos, series, tipo, apilado = false, referen
 
   const punto = indice !== null ? puntos[indice] : null;
   const pasadoEnPunto = punto && exceso && definido(punto.valores[exceso.serie]) && definido(limiteDe(punto)) ? punto.valores[exceso.serie] - limiteDe(punto) : 0;
-  const tooltipIzquierda = indice !== null ? Math.min(Math.max(centro(indice) - 90, 0), ancho - 180) : 0;
+  const anchoTooltip = conPorcentaje ? 260 : 180;
+  const tooltipIzquierda = indice !== null ? Math.min(Math.max(centro(indice) - anchoTooltip / 2, 0), ancho - anchoTooltip) : 0;
 
   return (
     <div className="grafico-lineas" ref={ref}>
@@ -213,7 +217,7 @@ export default function Grafico({ puntos, series, tipo, apilado = false, referen
         })}
       </svg>
       {punto && (
-        <div className="tooltip" style={{ left: tooltipIzquierda }} role="status">
+        <div className="tooltip" style={{ left: tooltipIzquierda, width: anchoTooltip }} role="status">
           <p className="tooltip__titulo">{punto.titulo}</p>
           {series
             .filter((s) => definido(punto.valores[s.clave]))
@@ -222,6 +226,9 @@ export default function Grafico({ puntos, series, tipo, apilado = false, referen
                 <span className={`clave-linea serie--${s.clave}`} aria-hidden="true" />
                 <strong>{dinero(punto.valores[s.clave])}</strong>
                 <span>{punto.estimado && s.nombreEstimado ? s.nombreEstimado : s.nombre}</span>
+                {conPorcentaje && apilado && total(punto) > 0 && s.forma !== 'linea' && (
+                  <span className="tooltip__parte">{porcentaje.format(punto.valores[s.clave] / total(punto))}</span>
+                )}
               </p>
             ))}
           {apilado && apilables.length > 1 && (

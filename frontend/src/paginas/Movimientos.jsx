@@ -269,7 +269,8 @@ function Libreta() {
 }
 
 export default function Movimientos() {
-  const [vista, setVista] = useState('libreta');
+  const [parametros] = useSearchParams();
+  const [vista, setVista] = useState(parametros.get('vista') === 'categorias' ? 'categorias' : 'libreta');
 
   return (
     <>
