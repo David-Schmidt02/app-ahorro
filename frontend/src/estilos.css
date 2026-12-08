@@ -689,22 +689,50 @@ a {
 /* El margen rojo de la libreta marca la hoja que se cierra */
 .tarjeta--cierre {
   border-left: 3px solid var(--margen);
+  gap: var(--espacio-2);
+  padding-block: var(--espacio-3);
 }
 
-.titular__monto--chico {
-  font-size: clamp(32px, 9vw, 40px);
+.cierre__cerrar {
+  width: 32px;
+  height: 32px;
+  margin: -6px -8px -6px 0;
+}
+
+.cierre__ahorro {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.cierre__monto {
+  font-family: var(--f-display);
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cierre__monto.es-negativo {
+  color: var(--margen);
 }
 
 .cierre__datos {
   display: flex;
   flex-direction: column;
-  gap: var(--espacio-2);
+  gap: 2px;
   margin: 0;
-  padding: var(--espacio-3) 0 0;
+  padding: var(--espacio-2) 0 0;
   border-top: 1px solid var(--renglon);
   list-style: none;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--tinta-2);
+}
+
+.cierre__ver {
+  align-self: flex-start;
+  font-size: 14px;
 }
 
 .acciones.acciones--inicio {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Icono from './Icono';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
 import { avanceDelMes, mesActual, nombreMesSolo, sumarMeses } from '../lib/fechas';
@@ -82,14 +83,27 @@ export default function CierreMes() {
 
   return (
     <section className="tarjeta tarjeta--cierre" aria-labelledby="cierre-titulo">
-      <h2 id="cierre-titulo" className="tarjeta__titulo">
-        Así cerró {nombreMesSolo(cerradoMes)}
-      </h2>
-      <div className="titular">
-        <p className="titular__rotulo">{cerrado.ahorro < 0 ? 'Gastaron más de lo que entró' : 'Ahorraron'}</p>
-        <p className={`titular__monto titular__monto--chico${cerrado.ahorro < 0 ? ' es-negativo' : ''}`}>{dinero(Math.abs(cerrado.ahorro))}</p>
+      <div className="tarjeta__cabecera">
+        <h2 id="cierre-titulo" className="tarjeta__titulo">
+          Así cerró {nombreMesSolo(cerradoMes)}
+        </h2>
+        <button
+          type="button"
+          className="boton-icono cierre__cerrar"
+          onClick={descartar}
+          aria-label={`Listo, ocultar el cierre de ${nombreMesSolo(cerradoMes)}`}
+          title="Listo"
+        >
+          <Icono nombre="cerrar" tamano={18} />
+        </button>
+      </div>
+      <div className="cierre__ahorro">
+        <p>
+          {cerrado.ahorro < 0 ? 'Gastaron más de lo que entró: ' : 'Ahorraron '}
+          <strong className={`cierre__monto${cerrado.ahorro < 0 ? ' es-negativo' : ''}`}>{dinero(Math.abs(cerrado.ahorro))}</strong>
+        </p>
         {diferencia !== null && (
-          <p className={`titular__nota ${diferencia >= 0 ? 'es-bien' : 'es-alerta'}`}>
+          <p className={diferencia >= 0 ? 'es-bien' : 'es-alerta'}>
             {diferencia >= 0
               ? `Cumplieron el objetivo de ${dinero(objetivo)}${diferencia > 0 ? ` y sobraron ${dinero(diferencia)}` : ''}.`
               : `Faltaron ${dinero(-diferencia)} para el objetivo de ${dinero(objetivo)}.`}
@@ -97,14 +111,9 @@ export default function CierreMes() {
         )}
       </div>
       <Datos cerrado={cerrado} mes={cerradoMes} />
-      <div className="acciones acciones--inicio">
-        <button type="button" className="boton boton--chico" onClick={() => setMes(cerradoMes)}>
-          Ver {nombreMesSolo(cerradoMes)}
-        </button>
-        <button type="button" className="boton boton--chico" onClick={descartar} aria-label={`Listo, ocultar el cierre de ${nombreMesSolo(cerradoMes)}`}>
-          Listo
-        </button>
-      </div>
+      <button type="button" className="enlace-boton cierre__ver" onClick={() => setMes(cerradoMes)}>
+        Ver {nombreMesSolo(cerradoMes)}
+      </button>
     </section>
   );
 }
