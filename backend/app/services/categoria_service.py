@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.dinero import a_centavos
 from app.core.exceptions import Conflicto, NoEncontrado, ReglaDeNegocio
-from app.models import Categoria, CupoSemanal, Movimiento, Programado, TipoMovimiento
+from app.models import Categoria, CategoriaPrescindible, CupoSemanal, Movimiento, Programado, TipoMovimiento
 from app.schemas.categorias import CategoriaIn, CategoriaUpdate
 
 _PRESUPUESTO_O_CUPO = "Elegí presupuesto mensual o cupo semanal, no los dos"
@@ -70,6 +70,7 @@ class CategoriaService:
             orden=ultimo_orden + 1,
         )
         self._fijar_cupo(categoria, datos.cupo_semanal)
+        self._marcar_prescindible(categoria, datos.prescindible)
         self.db.add(categoria)
         self.db.commit()
         return categoria
@@ -82,6 +83,8 @@ class CategoriaService:
             categoria.presupuesto_centavos = a_centavos(presupuesto) if presupuesto is not None else None
         if "cupo_semanal" in cambios:
             self._fijar_cupo(categoria, cambios.pop("cupo_semanal"))
+        if "prescindible" in cambios:
+            self._marcar_prescindible(categoria, bool(cambios.pop("prescindible")))
         if categoria.presupuesto_centavos is not None and categoria.cupo is not None:
             raise ReglaDeNegocio(_PRESUPUESTO_O_CUPO)
         for campo, valor in cambios.items():
@@ -104,6 +107,15 @@ class CategoriaService:
             categoria.cupo = CupoSemanal(monto_centavos=a_centavos(monto))
         else:
             categoria.cupo.monto_centavos = a_centavos(monto)
+
+    @staticmethod
+    def _marcar_prescindible(categoria: Categoria, prescindible: bool) -> None:
+        if prescindible and categoria.tipo != TipoMovimiento.GASTO:
+            raise ReglaDeNegocio("Solo una categoría de gastos puede ser prescindible")
+        if prescindible and categoria.marca_prescindible is None:
+            categoria.marca_prescindible = CategoriaPrescindible()
+        elif not prescindible:
+            categoria.marca_prescindible = None
 
     def eliminar(self, categoria_id: int) -> None:
         categoria = self.obtener(categoria_id)

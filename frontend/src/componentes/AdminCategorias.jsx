@@ -11,6 +11,8 @@ import Hoja from './Hoja';
 import Icono, { IconoCategoria } from './Icono';
 
 const tope = (c) => (c.cupo_semanal != null ? `${dinero(c.cupo_semanal)} por semana` : c.presupuesto ? dinero(c.presupuesto) : null);
+// En la columna de la tabla el cupo va abreviado para que entre junto al nombre
+const topeCorto = (c) => (c.cupo_semanal != null ? `${dinero(c.cupo_semanal)} / sem.` : tope(c));
 
 /** Íconos por tema; al editar, arranca mostrando el elegido. */
 function SelectorIconos({ icono, color, onElegir }) {
@@ -57,6 +59,7 @@ function FormCategoria({ categoria, tipoInicial, onListo }) {
   const [color, setColor] = useState(categoria?.color ?? COLORES[0]);
   const [periodo, setPeriodo] = useState(categoria?.cupo_semanal != null ? 'semana' : 'mes');
   const [presupuesto, setPresupuesto] = useState(montoATexto(categoria?.cupo_semanal ?? categoria?.presupuesto));
+  const [prescindible, setPrescindible] = useState(categoria?.prescindible ?? false);
   const [error, setError] = useState(null);
   const tipo = categoria?.tipo ?? tipoInicial;
 
@@ -83,6 +86,7 @@ function FormCategoria({ categoria, tipoInicial, onListo }) {
       color,
       presupuesto: esGasto && periodo === 'mes' ? valor : null,
       cupo_semanal: esGasto && periodo === 'semana' ? valor : null,
+      prescindible: esGasto && prescindible,
     };
     if (categoria) return enviar('PATCH', `/categorias/${categoria.id}`, cuerpo, 'Categoría guardada');
     return enviar('POST', '/categorias', { ...cuerpo, tipo }, 'Categoría creada');
@@ -97,7 +101,7 @@ function FormCategoria({ categoria, tipoInicial, onListo }) {
           <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={40} autoFocus={!categoria} />
         </label>
       </div>
-      <fieldset className="campo">
+      <fieldset className="campo campo--iconos">
         <legend>Ícono</legend>
         <SelectorIconos icono={icono} color={color} onElegir={setIcono} />
       </fieldset>
@@ -118,6 +122,20 @@ function FormCategoria({ categoria, tipoInicial, onListo }) {
           ))}
         </div>
       </fieldset>
+      {tipo === 'gasto' && (
+        <fieldset className="campo">
+          <legend>¿Es un gasto necesario?</legend>
+          <div className="segmentado segmentado--chico segmentado--ancho" role="group" aria-label="Necesario o prescindible">
+            <button type="button" aria-pressed={!prescindible} onClick={() => setPrescindible(false)}>
+              Necesario
+            </button>
+            <button type="button" aria-pressed={prescindible} onClick={() => setPrescindible(true)}>
+              Prescindible
+            </button>
+          </div>
+          <p className="tenue">Lo prescindible (salidas, ropa, gustos) se suma aparte en Inicio y en Plan.</p>
+        </fieldset>
+      )}
       {tipo === 'gasto' && (
         <fieldset className="campo">
           <legend>Tope de gasto (opcional)</legend>
@@ -210,6 +228,7 @@ function Grupo({ titulo, tipo, categorias, gastadoPorId, mes, onEditar, onNueva 
               <span className="renglon__texto">
                 <span className="renglon__titulo">{c.nombre}</span>
                 {!c.activa && <span className="renglon__detalle">Archivada</span>}
+                {c.activa && c.prescindible && <span className="renglon__detalle">Prescindible</span>}
                 {c.activa && tope(c) ? (
                   <span className="renglon__detalle renglon__detalle--compacto">
                     {c.cupo_semanal != null ? 'Cupo' : 'Presupuesto'} {tope(c)}
@@ -217,7 +236,9 @@ function Grupo({ titulo, tipo, categorias, gastadoPorId, mes, onEditar, onNueva 
                 ) : null}
               </span>
               <span className="renglon__columna renglon__columna--numero">{tipo === 'gasto' ? dinero(gastadoPorId.get(c.id) ?? 0) : ''}</span>
-              <span className="renglon__columna renglon__columna--numero">{tope(c) ?? '—'}</span>
+              <span className="renglon__columna renglon__columna--numero" title={tope(c) ?? undefined}>
+                {topeCorto(c) ?? '—'}
+              </span>
               <Icono nombre="editar" tamano={18} className="renglon__accion" />
             </button>
           </li>
@@ -248,7 +269,7 @@ export default function AdminCategorias() {
           </div>
         </div>
       )}
-      <Hoja titulo={hoja?.categoria ? hoja.categoria.nombre : 'Nueva categoría'} abierta={Boolean(hoja)} onCerrar={() => setHoja(null)}>
+      <Hoja titulo={hoja?.categoria ? hoja.categoria.nombre : 'Nueva categoría'} abierta={Boolean(hoja)} onCerrar={() => setHoja(null)} ancha>
         {hoja && <FormCategoria key={hoja.id} categoria={hoja.categoria} tipoInicial={hoja.tipo} onListo={() => setHoja(null)} />}
       </Hoja>
     </Estado>

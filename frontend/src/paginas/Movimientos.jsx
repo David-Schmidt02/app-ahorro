@@ -4,6 +4,7 @@ import AdminCategorias from '../componentes/AdminCategorias';
 import Estado from '../componentes/Estado';
 import Filtros, { GrupoFiltro } from '../componentes/Filtros';
 import Icono, { IconoCategoria } from '../componentes/Icono';
+import Indicadores from '../componentes/Indicadores';
 import SelectorMes from '../componentes/SelectorMes';
 import Torta from '../componentes/Torta';
 import { useApp } from '../estado/contextos';
@@ -12,6 +13,7 @@ import { usePantallaAngosta } from '../estado/usePantallaAngosta';
 import { conParams } from '../lib/api';
 import { diaLargo } from '../lib/fechas';
 import { dinero } from '../lib/formato';
+import { indicadoresDelMes } from '../lib/indicadores';
 
 const FILTROS = [
   { valor: '', nombre: 'Todo' },
@@ -77,13 +79,14 @@ function Libreta() {
   const [parametros, setParametros] = useSearchParams();
   const [tipo, setTipo] = useState('');
   const [busqueda, setBusqueda] = useState('');
-  const categoriaId = Number(parametros.get('categoria')) || null;
+  // Una o varias categorías: ?categoria=7 o ?categoria=7,8,9 (un grupo de la torta)
+  const categoriaIds = (parametros.get('categoria') ?? '').split(',').map(Number).filter(Boolean);
 
-  const setCategoriaId = (id) => {
+  const setCategoriaIds = (ids) => {
     setParametros(
       (prev) => {
         const siguiente = new URLSearchParams(prev);
-        if (id) siguiente.set('categoria', String(id));
+        if (ids?.length) siguiente.set('categoria', ids.join(','));
         else siguiente.delete('categoria');
         return siguiente;
       },
@@ -91,9 +94,15 @@ function Libreta() {
     );
   };
 
-  const { datos: movimientos, error, reintentar } = useApi(conParams('/movimientos', { mes, tipo, categoria_id: categoriaId }));
+  const { datos: todos, error, reintentar } = useApi(conParams('/movimientos', { mes, tipo }));
   const { datos: resumen } = useApi(`/resumen?mes=${mes}`);
-  const filtrada = resumen?.categorias.find((c) => c.categoria.id === categoriaId)?.categoria;
+  // El mes trae pocos movimientos: el filtro por categorías se aplica acá y no en la consulta
+  const movimientos = todos && (categoriaIds.length ? todos.filter((m) => categoriaIds.includes(m.categoria.id)) : todos);
+  const filtradas = (resumen?.categorias ?? []).map((c) => c.categoria).filter((c) => categoriaIds.includes(c.id));
+  const nombresFiltradas = filtradas
+    .map((c) => c.nombre)
+    .join(', ')
+    .replace(/, ([^,]*)$/, ' y $1');
   const categorias = [...(resumen?.categorias ?? [])].sort((a, b) => b.gastado - a.gastado);
   const nombreTipo = tipo === 'ingreso' ? 'ingresos' : tipo === 'gasto' ? 'gastos' : 'movimientos';
   const termino = busqueda.trim().toLowerCase();
@@ -103,13 +112,16 @@ function Libreta() {
 
   const elegirTipo = (valor) => {
     setTipo(valor);
-    if (valor === 'ingreso') setCategoriaId(null);
+    if (valor === 'ingreso') setCategoriaIds(null);
   };
 
-  const elegirCategoria = (id) => {
-    setCategoriaId(id);
-    if (id && tipo === 'ingreso') setTipo('');
+  const elegirCategorias = (ids) => {
+    setCategoriaIds(ids);
+    if (ids?.length && tipo === 'ingreso') setTipo('');
   };
+
+  // En la hoja cada chip suma o saca su categoría del filtro
+  const alternarCategoria = (id) => elegirCategorias(categoriaIds.includes(id) ? categoriaIds.filter((x) => x !== id) : [...categoriaIds, id]);
 
   return (
     <div className="dos-columnas pantalla">
@@ -134,10 +146,10 @@ function Libreta() {
           {enHoja && (
             <Filtros
               resumen="Filtros"
-              activos={Number(Boolean(tipo)) + Number(Boolean(categoriaId))}
+              activos={Number(Boolean(tipo)) + categoriaIds.length}
               onLimpiar={() => {
                 setTipo('');
-                setCategoriaId(null);
+                setCategoriaIds(null);
               }}
               textoListo={movimientos ? `Ver ${visibles.length} ${visibles.length === 1 ? 'movimiento' : 'movimientos'}` : 'Listo'}
             >
@@ -153,8 +165,8 @@ function Libreta() {
                         type="button"
                         className="chip"
                         style={{ '--chip': c.color }}
-                        aria-pressed={categoriaId === c.id}
-                        onClick={() => elegirCategoria(categoriaId === c.id ? null : c.id)}
+                        aria-pressed={categoriaIds.includes(c.id)}
+                        onClick={() => alternarCategoria(c.id)}
                       >
                         <IconoCategoria icono={c.icono} color={c.color} tamano="chico" />
                         <span className="chip__texto">
@@ -169,7 +181,7 @@ function Libreta() {
             </Filtros>
           )}
         </div>
-        {enHoja && (tipo || filtrada) && (
+        {enHoja && (tipo || filtradas.length > 0) && (
           <div className="filtros-activos" aria-label="Filtros elegidos">
             {tipo && (
               <button
@@ -183,27 +195,30 @@ function Libreta() {
                 <Icono nombre="cerrar" tamano={14} />
               </button>
             )}
-            {filtrada && (
+            {filtradas.map((c) => (
               <button
+                key={c.id}
                 type="button"
                 className="chip"
-                style={{ '--chip': filtrada.color }}
+                style={{ '--chip': c.color }}
                 aria-pressed="true"
-                onClick={() => setCategoriaId(null)}
-                aria-label={`Quitar filtro: ${filtrada.nombre}`}
+                onClick={() => alternarCategoria(c.id)}
+                aria-label={`Quitar filtro: ${c.nombre}`}
               >
-                <IconoCategoria icono={filtrada.icono} color={filtrada.color} tamano="chico" />
-                {filtrada.nombre}
+                <IconoCategoria icono={c.icono} color={c.color} tamano="chico" />
+                {c.nombre}
                 <Icono nombre="cerrar" tamano={14} />
               </button>
-            )}
+            ))}
           </div>
         )}
-        {!enHoja && filtrada && (
+        {!enHoja && filtradas.length > 0 && (
           <p className="filtro-activo">
-            <IconoCategoria icono={filtrada.icono} color={filtrada.color} tamano="chico" />
-            Solo {filtrada.nombre}
-            <button type="button" className="enlace-boton" onClick={() => setCategoriaId(null)}>
+            {filtradas.map((c) => (
+              <IconoCategoria key={c.id} icono={c.icono} color={c.color} tamano="chico" />
+            ))}
+            Solo {nombresFiltradas}
+            <button type="button" className="enlace-boton" onClick={() => setCategoriaIds(null)}>
               Ver todo
             </button>
           </p>
@@ -211,7 +226,7 @@ function Libreta() {
         <Estado datos={movimientos} error={error} reintentar={reintentar}>
           {movimientos?.length === 0 ? (
             <div className="tarjeta vacio">
-              <p>No hay {nombreTipo} cargados en este mes.</p>
+              <p>{filtradas.length ? `No hay movimientos de ${nombresFiltradas} en este mes.` : `No hay ${nombreTipo} cargados en este mes.`}</p>
               <button type="button" className="boton boton--principal" onClick={() => abrirCarga({ tipo: tipo || 'gasto' })}>
                 Cargar {tipo === 'ingreso' ? 'un ingreso' : 'un gasto'}
               </button>
@@ -247,21 +262,8 @@ function Libreta() {
       </div>
       {resumen && (
         <aside className="lateral pila">
-          <dl className="tarjeta cifras">
-            <div>
-              <dt>Entró</dt>
-              <dd className="es-ingreso">{dinero(resumen.ingresos)}</dd>
-            </div>
-            <div>
-              <dt>Salió</dt>
-              <dd>{dinero(resumen.gastos)}</dd>
-            </div>
-            <div>
-              <dt>Ahorrado</dt>
-              <dd className={resumen.ahorro < 0 ? 'es-alerta' : ''}>{dinero(resumen.ahorro)}</dd>
-            </div>
-          </dl>
-          <Torta categorias={resumen.categorias} titulo="Filtrar por categoría" elegida={categoriaId} onElegir={elegirCategoria} />
+          <Indicadores items={indicadoresDelMes(resumen, mes)} />
+          <Torta categorias={resumen.categorias} titulo="Filtrar por categoría" elegidas={categoriaIds} onElegir={elegirCategorias} />
         </aside>
       )}
     </div>
@@ -269,7 +271,8 @@ function Libreta() {
 }
 
 export default function Movimientos() {
-  const [vista, setVista] = useState('libreta');
+  const [parametros] = useSearchParams();
+  const [vista, setVista] = useState(parametros.get('vista') === 'categorias' ? 'categorias' : 'libreta');
 
   return (
     <>

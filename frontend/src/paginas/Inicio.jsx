@@ -7,6 +7,7 @@ import Cupos from '../componentes/Cupos';
 import Estado from '../componentes/Estado';
 import Evolucion from '../componentes/Evolucion';
 import Icono, { IconoCategoria } from '../componentes/Icono';
+import Indicadores from '../componentes/Indicadores';
 import SelectorMes from '../componentes/SelectorMes';
 import Torta from '../componentes/Torta';
 import { useApp } from '../estado/contextos';
@@ -14,6 +15,7 @@ import { useApi } from '../estado/useApi';
 import { api } from '../lib/api';
 import { cuandoVence, diaCorto, diasHasta, mesActual, nombreMesSolo, sumarMeses } from '../lib/fechas';
 import { dinero, tituloVencimiento } from '../lib/formato';
+import { indicadoresDelMes } from '../lib/indicadores';
 
 function rotuloTitular(resumen, esActual) {
   if (!esActual && !resumen.reservado_cupos) return 'Al cierre del mes quedan';
@@ -166,6 +168,8 @@ export default function Inicio() {
   const { datos: resumen, error, reintentar } = useApi(`/resumen?mes=${mes}`);
   const esActual = mes === mesActual();
   useFestejo(resumen);
+  // Con uno o dos cupos, en escritorio la tarjeta va a media columna en lugar de estirarse a lo ancho
+  const pocosCupos = (resumen?.cupos?.cupos.length ?? 0) <= 2;
 
   return (
     <>
@@ -182,40 +186,30 @@ export default function Inicio() {
               <section className="tarjeta tarjeta--mes" style={{ '--orden': 1, '--orden-escritorio': 1 }}>
                 <Titular resumen={resumen} esActual={esActual} />
                 <BarraMes resumen={resumen} />
-                <dl className="cifras">
-                  <div>
-                    <dt>Entró</dt>
-                    <dd className="es-ingreso">{dinero(resumen.ingresos)}</dd>
-                  </div>
-                  <div>
-                    <dt>Salió</dt>
-                    <dd>{dinero(resumen.gastos)}</dd>
-                  </div>
-                  <div>
-                    <dt>Ahorrado</dt>
-                    <dd className={resumen.ahorro < 0 ? 'es-alerta' : ''}>{dinero(resumen.ahorro)}</dd>
-                  </div>
-                </dl>
+                <Indicadores items={indicadoresDelMes(resumen, mes)} />
               </section>
-              <div className="tablero__celda tablero__celda--ancho" style={{ '--orden': 3, '--orden-escritorio': 3 }}>
+              <div
+                className={`tablero__celda celda-cupos ${pocosCupos ? 'tablero__celda--media' : 'tablero__celda--ancho'}`}
+                style={{ '--orden': 3, '--orden-escritorio': 4 }}
+              >
                 <Cupos cupos={resumen.cupos} conEnlace />
               </div>
-              <div className="tablero__celda tablero__celda--ancho" style={{ '--orden': 6, '--orden-escritorio': 4 }}>
+              <div className="tablero__celda tablero__celda--ancho" style={{ '--orden': 6, '--orden-escritorio': 5 }}>
                 <Evolucion />
               </div>
             </div>
             <div className="tablero__columna">
-              <div className="tablero__celda tablero__celda--ancho" style={{ '--orden': 0, '--orden-escritorio': 0 }}>
+              <div className="tablero__celda celda-cierre tablero__celda--media" style={{ '--orden': 0, '--orden-escritorio': 3 }}>
                 <CierreMes />
               </div>
-              <div className="tablero__celda" style={{ '--orden': 5, '--orden-escritorio': 2 }}>
-                <Torta categorias={resumen.categorias} onElegir={(id) => id && navegar(`/movimientos?categoria=${id}`)} />
+              <div className="tablero__celda celda-torta" style={{ '--orden': 5, '--orden-escritorio': 2 }}>
+                <Torta categorias={resumen.categorias} onElegir={(ids) => ids && navegar(`/movimientos?categoria=${ids.join(',')}`)} />
               </div>
-              <div className="tablero__celda tablero__celda--ancho" style={{ '--orden': 4, '--orden-escritorio': 5 }}>
+              <div className="tablero__celda celda-pendientes tablero__celda--ancho" style={{ '--orden': 4, '--orden-escritorio': 6 }}>
                 <Pendientes vencimientos={resumen.vencimientos} />
               </div>
               {resumen.gastos_mes_anterior > 0 && (
-                <p className="pie tablero__celda--ancho" style={{ '--orden': 7, '--orden-escritorio': 6 }}>
+                <p className="pie tablero__celda--ancho" style={{ '--orden': 7, '--orden-escritorio': 7 }}>
                   En {nombreMesSolo(sumarMeses(mes, -1))} gastaron {dinero(resumen.gastos_mes_anterior)}.
                 </p>
               )}

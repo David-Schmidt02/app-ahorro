@@ -59,6 +59,11 @@ class Categoria(Base):
     activa: Mapped[bool] = mapped_column(default=True)
 
     cupo: Mapped["CupoSemanal | None"] = relationship(lazy="joined", cascade="all, delete-orphan")
+    marca_prescindible: Mapped["CategoriaPrescindible | None"] = relationship(lazy="joined", cascade="all, delete-orphan")
+
+    @property
+    def prescindible(self) -> bool:
+        return self.marca_prescindible is not None
 
 
 class CupoSemanal(Base):
@@ -69,6 +74,15 @@ class CupoSemanal(Base):
 
     categoria_id: Mapped[int] = mapped_column(ForeignKey("categorias.id", ondelete="CASCADE"), primary_key=True)
     monto_centavos: Mapped[int]
+
+
+class CategoriaPrescindible(Base):
+    """Marca una categoría de gasto como prescindible (salidas, ropa, hobbies…). En su propia tabla por lo
+    mismo que el cupo semanal: una base ya desplegada no necesita ALTER."""
+
+    __tablename__ = "categorias_prescindibles"
+
+    categoria_id: Mapped[int] = mapped_column(ForeignKey("categorias.id", ondelete="CASCADE"), primary_key=True)
 
 
 class Programado(Base):

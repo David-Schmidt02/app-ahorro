@@ -5,15 +5,16 @@ import Estado from '../componentes/Estado';
 import Filtros, { GrupoFiltro } from '../componentes/Filtros';
 import Hoja from '../componentes/Hoja';
 import Icono, { IconoCategoria } from '../componentes/Icono';
-import PestanasPlan from '../componentes/PestanasPlan';
+import Indicadores from '../componentes/Indicadores';
+import CabeceraPlan from '../componentes/CabeceraPlan';
 import { SelectorCategoria } from '../componentes/Selectores';
-import SelectorMes from '../componentes/SelectorMes';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
 import { usePantallaAngosta } from '../estado/usePantallaAngosta';
 import { api } from '../lib/api';
 import { diaCorto, nombreMesSolo } from '../lib/fechas';
 import { dinero, montoATexto, parsearMonto } from '../lib/formato';
+import { parteDe } from '../lib/indicadores';
 
 const porcentaje = new Intl.NumberFormat('es-AR', { style: 'percent', maximumFractionDigits: 0 });
 const sumar = (lista, campo) => lista.reduce((suma, x) => suma + x[campo], 0);
@@ -53,20 +54,15 @@ function Aporte({ datos }) {
           </p>
         </>
       )}
-      <dl className="cifras cupos-cifras">
-        <div>
-          <dt>Cupo del mes</dt>
-          <dd>{dinero(cupoMes)}</dd>
-        </div>
-        <div>
-          <dt>Gastado</dt>
-          <dd>{dinero(gastado)}</dd>
-        </div>
-        <div>
-          <dt>{cupoMes >= gastado ? 'Queda' : 'Pasados'}</dt>
-          <dd className={cupoMes < gastado ? 'es-alerta' : ''}>{dinero(Math.abs(cupoMes - gastado))}</dd>
-        </div>
-      </dl>
+      <Indicadores
+        items={[
+          { clave: 'cupo', tono: 'neutro', icono: 'calendario', titulo: 'Cupo del mes', monto: cupoMes },
+          { clave: 'gastado', tono: 'gasto', icono: 'salio', titulo: 'Gastado', monto: gastado, parte: parteDe(gastado, cupoMes), nota: 'del cupo' },
+          cupoMes >= gastado
+            ? { clave: 'queda', tono: 'ahorro', icono: 'ahorro', titulo: 'Queda', monto: cupoMes - gastado }
+            : { clave: 'queda', tono: 'alerta', icono: 'baja', titulo: 'Pasados', monto: gastado - cupoMes },
+        ]}
+      />
     </section>
   );
 }
@@ -247,10 +243,7 @@ export default function PlanCupos() {
 
   return (
     <>
-      <header className="cabecera">
-        <SelectorMes />
-        <PestanasPlan />
-      </header>
+      <CabeceraPlan />
       <Estado datos={datos} error={error} reintentar={reintentar}>
         {datos?.cupos.length === 0 ? (
           <div className="tarjeta vacio">

@@ -15,6 +15,7 @@ class CategoriaIn(BaseModel):
     tipo: TipoMovimiento
     presupuesto: MontoNoNegativo | None = Field(None, description="Tope mensual")
     cupo_semanal: MontoNoNegativo | None = Field(None, description="Plata por semana; excluye al presupuesto mensual")
+    prescindible: bool = Field(False, description="Gasto que se puede evitar (salidas, ropa…); solo en categorías de gastos")
 
 
 class CategoriaUpdate(BaseModel):
@@ -23,6 +24,7 @@ class CategoriaUpdate(BaseModel):
     color: str | None = Field(None, pattern=_COLOR)
     presupuesto: MontoNoNegativo | None = None
     cupo_semanal: MontoNoNegativo | None = None
+    prescindible: bool | None = None
     orden: int | None = None
     activa: bool | None = None
 
@@ -42,6 +44,7 @@ class CategoriaOut(CategoriaBreve):
     tipo: TipoMovimiento
     presupuesto: float | None
     cupo_semanal: float | None
+    prescindible: bool
     orden: int
     activa: bool
 
@@ -50,5 +53,5 @@ class CategoriaOut(CategoriaBreve):
         return cls(
             id=c.id, nombre=c.nombre, icono=c.icono, color=c.color, tipo=c.tipo,
             presupuesto=a_pesos(c.presupuesto_centavos), cupo_semanal=a_pesos(c.cupo.monto_centavos) if c.cupo else None,
-            orden=c.orden, activa=c.activa,
+            prescindible=c.prescindible, orden=c.orden, activa=c.activa,
         )

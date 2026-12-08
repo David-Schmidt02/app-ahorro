@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.dinero import a_pesos, convertir_a_ars
 from app.core.exceptions import ServicioExternoNoDisponible
 from app.core.fechas import mes_anterior, parsear_mes, siguiente_mes
-from app.models import Categoria, Moneda, Movimiento, TipoMovimiento
+from app.models import Categoria, CategoriaPrescindible, Moneda, Movimiento, TipoMovimiento
 from app.schemas.categorias import CategoriaBreve
 from app.schemas.resumen import (
     CategoriaDelMes,
@@ -54,6 +54,8 @@ class ResumenService:
         ahorro = a_pesos(ingresos - gastos)
         reservado_cupos = a_pesos(self.cupos.reservado(inicio))
         es_el_mes_en_curso = inicio == self.hoy.replace(day=1)
+        anterior = mes_anterior(inicio)
+        prescindibles = self._prescindibles_por_mes(anterior, siguiente_mes(inicio))
         return ResumenOut(
             mes=mes,
             ingresos=a_pesos(ingresos),
@@ -66,7 +68,9 @@ class ResumenService:
             objetivo=a_pesos(preferencias.objetivo_centavos),
             objetivo_moneda=preferencias.objetivo_moneda,
             objetivo_ars=self._objetivo_en_pesos(preferencias.objetivo_centavos, preferencias.objetivo_moneda),
-            gastos_mes_anterior=a_pesos(self._totales_por_tipo(mes_anterior(inicio))[TipoMovimiento.GASTO]),
+            gastos_mes_anterior=a_pesos(self._totales_por_tipo(anterior)[TipoMovimiento.GASTO]),
+            gastos_prescindibles=a_pesos(prescindibles.get(inicio.strftime("%Y-%m"), 0)),
+            gastos_prescindibles_mes_anterior=a_pesos(prescindibles.get(anterior.strftime("%Y-%m"), 0)),
             categorias=self._categorias(inicio, pendiente_por_categoria),
             vencimientos=vencimientos,
             cupos=self.cupos.de_la_semana() if es_el_mes_en_curso else None,
@@ -86,13 +90,17 @@ class ResumenService:
             .group_by(mes_de, Movimiento.tipo)
         )
         totales: dict[tuple[str, TipoMovimiento], int] = {(mes, tipo): total for mes, tipo, total in filas}
+        prescindibles = self._prescindibles_por_mes(inicios[0], fin)
         resultado = []
         for inicio in inicios:
             clave = inicio.strftime("%Y-%m")
             ingresos = totales.get((clave, TipoMovimiento.INGRESO), 0)
             gastos = totales.get((clave, TipoMovimiento.GASTO), 0)
             resultado.append(
-                MesEvolucion(mes=clave, ingresos=a_pesos(ingresos), gastos=a_pesos(gastos), ahorro=a_pesos(ingresos - gastos))
+                MesEvolucion(
+                    mes=clave, ingresos=a_pesos(ingresos), gastos=a_pesos(gastos),
+                    prescindibles=a_pesos(prescindibles.get(clave, 0)), ahorro=a_pesos(ingresos - gastos),
+                )
             )
         preferencias = PreferenciasService(self.db).obtener()
         return EvolucionOut(
@@ -171,6 +179,17 @@ class ResumenService:
         totales.update({tipo: total or 0 for tipo, total in filas})
         return totales
 
+    def _prescindibles_por_mes(self, desde: date, hasta: date) -> dict[str, int]:
+        """Lo gastado en categorías prescindibles por mes ('YYYY-MM'), entre `desde` (incluido) y `hasta` (excluido)."""
+        mes_de = func.strftime("%Y-%m", Movimiento.fecha)
+        filas = self.db.execute(
+            select(mes_de, func.sum(Movimiento.monto_ars_centavos))
+            .join(CategoriaPrescindible, CategoriaPrescindible.categoria_id == Movimiento.categoria_id)
+            .where(Movimiento.tipo == TipoMovimiento.GASTO, Movimiento.fecha >= desde, Movimiento.fecha < hasta)
+            .group_by(mes_de)
+        )
+        return dict(filas.all())
+
     def _categorias(self, inicio: date, pendiente_por_categoria: dict[int, float]) -> list[CategoriaDelMes]:
         gastado: dict[int, int] = defaultdict(int)
         gastado_programado: dict[int, int] = defaultdict(int)
@@ -195,6 +214,7 @@ class ResumenService:
                     cupo_por_dias(c.cupo.monto_centavos, dias_del_mes) if c.cupo else c.presupuesto_centavos
                 ),
                 cupo_semanal=a_pesos(c.cupo.monto_centavos) if c.cupo else None,
+                prescindible=c.prescindible,
             )
             for c in categorias
             if c.id in gastado or c.id in pendiente_por_categoria or (c.activa and (c.presupuesto_centavos or c.cupo))

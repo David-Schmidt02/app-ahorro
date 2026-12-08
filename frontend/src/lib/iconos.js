@@ -5,6 +5,8 @@ import {
   Archive,
   ArchiveRestore,
   Armchair,
+  ArrowDownLeft,
+  ArrowUpRight,
   Baby,
   Backpack,
   BadgeDollarSign,
@@ -270,6 +272,12 @@ export const ICONOS_UI = {
   barras: ChartColumn,
   lineas: ChartLine,
   plan: ClipboardList,
+  entro: ArrowDownLeft,
+  salio: ArrowUpRight,
+  ahorro: PiggyBank,
+  prescindible: Sparkles,
+  sube: TrendingUp,
+  baja: TrendingDown,
 };
 
 /**

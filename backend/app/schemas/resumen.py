@@ -15,6 +15,7 @@ class CategoriaDelMes(BaseModel):
     pendiente: float
     presupuesto: float | None = Field(description="Tope del mes; en las categorías con cupo, el cupo semanal llevado al mes")
     cupo_semanal: float | None
+    prescindible: bool
 
 
 class SemanaDeCupo(BaseModel):
@@ -53,6 +54,8 @@ class ResumenOut(BaseModel):
     objetivo_moneda: Moneda
     objetivo_ars: float | None
     gastos_mes_anterior: float
+    gastos_prescindibles: float = Field(description="Lo gastado en categorías marcadas como prescindibles")
+    gastos_prescindibles_mes_anterior: float
     categorias: list[CategoriaDelMes]
     vencimientos: list[VencimientoOut]
     cupos: CuposOut | None = Field(description="Solo en el mes en curso y si hay categorías con cupo")
@@ -62,6 +65,7 @@ class MesEvolucion(BaseModel):
     mes: str
     ingresos: float
     gastos: float
+    prescindibles: float = Field(description="Parte de los gastos en categorías prescindibles")
     ahorro: float
 
 
