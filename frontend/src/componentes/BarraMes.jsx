@@ -2,6 +2,16 @@ import { dinero } from '../lib/formato';
 
 const pct = (valor, total) => `${Math.max(0, Math.min(100, (valor / total) * 100))}%`;
 
+/** Una parte de la barra en la leyenda: el nombre con su muestra arriba y el monto abajo. */
+function Parte({ clase, nombre, monto, detalle }) {
+  return (
+    <span className="barra-mes__parte" title={detalle}>
+      <span className={`leyenda leyenda--${clase}`}>{nombre}</span>
+      <span className="barra-mes__monto">{dinero(monto)}</span>
+    </span>
+  );
+}
+
 /**
  * El mes en una barra: el renglón es la plata del mes (lo cobrado, y punteado lo que falta cobrar);
  * encima, lo gastado en tinta, lo comprometido sin pagar rayado, lo que queda de los cupos semanales
@@ -40,13 +50,16 @@ export default function BarraMes({ resumen }) {
         )}
       </div>
       <figcaption className="barra-mes__leyenda">
-        <span className="leyenda leyenda--gastado">Gastado {dinero(gastos)}</span>
-        <span className="leyenda leyenda--por-pagar">Por pagar {dinero(porPagar)}</span>
-        {cupos > 0 && <span className="leyenda leyenda--cupos">Cupos {dinero(cupos)}</span>}
+        <Parte clase="gastado" nombre="Gastado" monto={gastos} />
+        <Parte clase="por-pagar" nombre="Por pagar" monto={porPagar} />
+        {cupos > 0 && <Parte clase="cupos" nombre="Cupos" monto={cupos} />}
         {resto > 0 && (
-          <span className="leyenda leyenda--resto" title="Lo que queda de los presupuestos y, en las categorías sin tope, el ritmo de las últimas 4 semanas">
-            Resto estimado {dinero(resto)}
-          </span>
+          <Parte
+            clase="resto"
+            nombre="Resto estimado"
+            monto={resto}
+            detalle="Lo que queda de los presupuestos y, en las categorías sin tope, lo que gastan en una semana típica"
+          />
         )}
       </figcaption>
     </figure>
