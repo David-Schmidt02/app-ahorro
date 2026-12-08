@@ -9,22 +9,22 @@ import Evolucion from '../componentes/Evolucion';
 import Icono, { IconoCategoria } from '../componentes/Icono';
 import Indicadores from '../componentes/Indicadores';
 import SelectorMes from '../componentes/SelectorMes';
+import SelectorRitmo from '../componentes/SelectorRitmo';
 import Torta from '../componentes/Torta';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
+import { useRitmo } from '../estado/useRitmo';
 import { api } from '../lib/api';
-import { cuandoVence, diaCorto, diasHasta, mesActual, nombreMesSolo, sumarMeses } from '../lib/fechas';
+import { cuandoVence, diaCorto, diasHasta, mesActual } from '../lib/fechas';
 import { dinero, tituloVencimiento } from '../lib/formato';
 import { indicadoresDelMes } from '../lib/indicadores';
 
 function rotuloTitular(resumen, esActual) {
-  if (!esActual && !resumen.reservado_cupos) return 'Al cierre del mes quedan';
-  return resumen.reservado_cupos > 0
-    ? 'Si pagan lo programado y gastan lo que queda de los cupos, les quedan'
-    : 'Si se paga todo lo programado, les quedan';
+  if (!esActual && !resumen.reservado_cupos && !resumen.estimado_resto) return 'Al cierre del mes quedan';
+  return 'A este ritmo, a fin de mes les quedan';
 }
 
-function Titular({ resumen, esActual }) {
+function Titular({ resumen, esActual, ritmo, onRitmo }) {
   const { proyeccion, objetivo_ars: objetivo, ingresos, pendiente_ingresos: porCobrar } = resumen;
   if (ingresos + porCobrar === 0) {
     return (
@@ -38,7 +38,10 @@ function Titular({ resumen, esActual }) {
   const textoObjetivo = resumen.objetivo_moneda === 'USD' ? `${dinero(resumen.objetivo, 'USD')} (${dinero(objetivo)})` : dinero(objetivo);
   return (
     <div className="titular">
-      <p className="titular__rotulo">{rotuloTitular(resumen, esActual)}</p>
+      <div className="titular__cabecera">
+        <p className="titular__rotulo">{rotuloTitular(resumen, esActual)}</p>
+        {resumen.estimado_resto > 0 && <SelectorRitmo ritmo={ritmo} onElegir={onRitmo} />}
+      </div>
       <p className={`titular__monto${proyeccion < 0 ? ' es-negativo' : ''}`}>{dinero(proyeccion)}</p>
       {objetivo ? (
         <p className={`titular__nota ${faltante > 0 ? 'es-alerta' : 'es-bien'}`}>
@@ -48,7 +51,7 @@ function Titular({ resumen, esActual }) {
         </p>
       ) : (
         <p className="titular__nota">
-          <Link to="/ajustes">Definí un objetivo de ahorro mensual</Link> para seguirlo acá.
+          <Link to="/plan/resumen?objetivo=1">Definí un objetivo de ahorro mensual</Link> para seguirlo acá.
         </p>
       )}
     </div>
@@ -102,10 +105,16 @@ function Vencimiento({ v }) {
   );
 }
 
-function Pendientes({ vencimientos }) {
+// En el mes en curso se ve lo vencido y lo de los próximos días; el resto del mes queda a un toque (y en Calendario)
+const DIAS_CERCANOS = 7;
+
+function Pendientes({ vencimientos, esActual }) {
   const [verPagados, setVerPagados] = useState(false);
+  const [verTodos, setVerTodos] = useState(false);
   const pendientes = vencimientos.filter((v) => !v.pagado);
   const pagados = vencimientos.filter((v) => v.pagado);
+  const masAdelante = esActual ? pendientes.filter((v) => diasHasta(v.fecha) > DIAS_CERCANOS) : [];
+  const visibles = verTodos ? pendientes : pendientes.filter((v) => !masAdelante.includes(v));
   if (!vencimientos.length) return null;
 
   return (
@@ -127,11 +136,17 @@ function Pendientes({ vencimientos }) {
         )}
       </header>
       {pendientes.length === 0 && <p className="tenue">Todo lo programado para este mes ya está registrado.</p>}
+      {pendientes.length > 0 && visibles.length === 0 && <p className="tenue">Nada vencido ni para los próximos {DIAS_CERCANOS} días.</p>}
       <ul className="renglones">
-        {pendientes.map((v) => (
+        {visibles.map((v) => (
           <Vencimiento key={v.programado_id} v={v} />
         ))}
       </ul>
+      {masAdelante.length > 0 && (
+        <button type="button" className="enlace-boton" onClick={() => setVerTodos((x) => !x)} aria-expanded={verTodos}>
+          {verTodos ? 'Ver solo los próximos días' : `Ver ${masAdelante.length} más adelante en el mes`}
+        </button>
+      )}
       {verPagados && (
         <ul className="renglones es-hecho">
           {pagados.map((v) => (
@@ -165,7 +180,8 @@ function useFestejo(resumen) {
 export default function Inicio() {
   const { mes } = useApp();
   const navegar = useNavigate();
-  const { datos: resumen, error, reintentar } = useApi(`/resumen?mes=${mes}`);
+  const [ritmo, setRitmo] = useRitmo();
+  const { datos: resumen, error, reintentar } = useApi(`/resumen?mes=${mes}&ritmo=${ritmo}`);
   const esActual = mes === mesActual();
   useFestejo(resumen);
   // Con uno o dos cupos, en escritorio la tarjeta va a media columna en lugar de estirarse a lo ancho
@@ -184,7 +200,7 @@ export default function Inicio() {
           <div className="tablero tablero--parejo pantalla">
             <div className="tablero__columna">
               <section className="tarjeta tarjeta--mes" style={{ '--orden': 1, '--orden-escritorio': 1 }}>
-                <Titular resumen={resumen} esActual={esActual} />
+                <Titular resumen={resumen} esActual={esActual} ritmo={ritmo} onRitmo={setRitmo} />
                 <BarraMes resumen={resumen} />
                 <Indicadores items={indicadoresDelMes(resumen, mes)} />
               </section>
@@ -206,13 +222,8 @@ export default function Inicio() {
                 <Torta categorias={resumen.categorias} onElegir={(ids) => ids && navegar(`/movimientos?categoria=${ids.join(',')}`)} />
               </div>
               <div className="tablero__celda celda-pendientes tablero__celda--ancho" style={{ '--orden': 4, '--orden-escritorio': 6 }}>
-                <Pendientes vencimientos={resumen.vencimientos} />
+                <Pendientes vencimientos={resumen.vencimientos} esActual={esActual} />
               </div>
-              {resumen.gastos_mes_anterior > 0 && (
-                <p className="pie tablero__celda--ancho" style={{ '--orden': 7, '--orden-escritorio': 7 }}>
-                  En {nombreMesSolo(sumarMeses(mes, -1))} gastaron {dinero(resumen.gastos_mes_anterior)}.
-                </p>
-              )}
             </div>
           </div>
         )}

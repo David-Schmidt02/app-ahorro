@@ -153,8 +153,11 @@ export default function Grafico({ puntos, series, tipo, apilado = false, referen
 
   const punto = indice !== null ? puntos[indice] : null;
   const pasadoEnPunto = punto && exceso && definido(punto.valores[exceso.serie]) && definido(limiteDe(punto)) ? punto.valores[exceso.serie] - limiteDe(punto) : 0;
-  const anchoTooltip = conPorcentaje ? 260 : 180;
-  const tooltipIzquierda = indice !== null ? Math.min(Math.max(centro(indice) - anchoTooltip / 2, 0), ancho - anchoTooltip) : 0;
+  // El tooltip toma el ancho de su texto: se mide al mostrarlo y se centra en el punto sin salirse del gráfico
+  const ubicarTooltip = (nodo) => {
+    if (!nodo || indice === null) return;
+    nodo.style.left = `${Math.min(Math.max(centro(indice) - nodo.offsetWidth / 2, 0), Math.max(ancho - nodo.offsetWidth, 0))}px`;
+  };
 
   return (
     <div className="grafico-lineas" ref={ref}>
@@ -217,7 +220,7 @@ export default function Grafico({ puntos, series, tipo, apilado = false, referen
         })}
       </svg>
       {punto && (
-        <div className="tooltip" style={{ left: tooltipIzquierda, width: anchoTooltip }} role="status">
+        <div className="tooltip" ref={ubicarTooltip} role="status">
           <p className="tooltip__titulo">{punto.titulo}</p>
           {series
             .filter((s) => definido(punto.valores[s.clave]))

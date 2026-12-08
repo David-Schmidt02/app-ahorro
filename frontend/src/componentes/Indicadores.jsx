@@ -3,7 +3,8 @@ import Icono from './Icono';
 
 /**
  * Cifras en tarjetitas con ícono: título, monto y una nota con su parte.
- * Cada item: clave, tono (ingreso, gasto, ahorro, prescindible, neutro o alerta), icono, titulo, monto, parte y nota.
+ * Cada item: clave, tono (ingreso, gasto, ahorro, prescindible, neutro o alerta), icono, titulo, monto (o texto, si no
+ * es plata), parte y nota.
  */
 export default function Indicadores({ items }) {
   return (
@@ -16,7 +17,7 @@ export default function Indicadores({ items }) {
             </span>
             <div className="indicador__texto">
               <dt>{i.titulo}</dt>
-              <dd className={i.monto < 0 ? 'es-alerta' : ''}>{dinero(i.monto)}</dd>
+              <dd className={i.monto < 0 ? 'es-alerta' : ''}>{i.texto ?? dinero(i.monto)}</dd>
               {(i.parte || i.nota) && (
                 <dd className="indicador__nota">
                   {i.parte && <strong>{i.parte}</strong>} {i.nota}

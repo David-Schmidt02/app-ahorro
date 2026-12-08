@@ -9,15 +9,16 @@ from app.dependencies import CalendariosExternosDep, DbDep, ProgramadosDep, Resu
 from app.schemas.comunes import Mes
 from app.schemas.eventos import CalendarioOut, ProximosOut
 from app.core.exceptions import ReglaDeNegocio
-from app.schemas.resumen import CuposDelMesOut, DiarioOut, EvolucionOut, PlanOut, ResumenOut
+from app.schemas.resumen import CuposDelMesOut, DiarioOut, EvolucionOut, PlanOut, ResumenOut, Ritmo
 from app.services.evento_service import EventoService
 
 router = APIRouter(tags=["Mes"])
 
 
 @router.get("/resumen", response_model=ResumenOut)
-def resumen(mes: Mes, servicio: ResumenDep) -> ResumenOut:
-    return servicio.del_mes(mes)
+def resumen(mes: Mes, servicio: ResumenDep, ritmo: Ritmo = Ritmo.SEMANAS) -> ResumenOut:
+    """El mes y cómo cierra; `ritmo` elige de dónde sale el gasto estimado de las categorías sin tope."""
+    return servicio.del_mes(mes, ritmo)
 
 
 @router.get("/evolucion", response_model=EvolucionOut)
@@ -32,9 +33,9 @@ def cupos(mes: Mes, servicio: ResumenDep) -> CuposDelMesOut:
 
 
 @router.get("/plan", response_model=PlanOut)
-def plan(mes: Mes, servicio: ResumenDep) -> PlanOut:
+def plan(mes: Mes, servicio: ResumenDep, ritmo: Ritmo = Ritmo.SEMANAS) -> PlanOut:
     """El plan del mes (fijos, cupos y presupuestos) contra lo gastado y lo proyectado, día a día."""
-    return servicio.plan(mes)
+    return servicio.plan(mes, ritmo)
 
 
 @router.get("/diario", response_model=DiarioOut)

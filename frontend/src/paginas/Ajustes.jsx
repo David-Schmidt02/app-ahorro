@@ -1,53 +1,12 @@
 import { useState } from 'react';
 import { Externos, Suscripcion } from '../componentes/Calendarios';
-import CampoMonto from '../componentes/CampoMonto';
-import Estado from '../componentes/Estado';
 import Icono from '../componentes/Icono';
 import { CALENDARIOS_CONECTADOS_HABILITADOS } from '../config/features';
 import { useApp, useSesion } from '../estado/contextos';
 import { TEMAS, useTema } from '../estado/tema';
 import { useApi } from '../estado/useApi';
-import { api, descargar } from '../lib/api';
-import { dinero, montoATexto, parsearMonto } from '../lib/formato';
-
-function Objetivo({ preferencias }) {
-  const { refrescar, avisar } = useApp();
-  const [monto, setMonto] = useState(montoATexto(preferencias.objetivo));
-  const [moneda, setMoneda] = useState(preferencias.objetivo_moneda);
-  const [error, setError] = useState(null);
-
-  const guardar = async (e) => {
-    e.preventDefault();
-    const valor = monto.trim() ? parsearMonto(monto) : null;
-    if (monto.trim() && !valor) return setError('Ingresá un monto válido, o dejalo vacío para no tener objetivo');
-    try {
-      await api('/preferencias', { method: 'PUT', body: { objetivo: valor, objetivo_moneda: moneda } });
-      setError(null);
-      refrescar();
-      avisar(valor ? 'Objetivo de ahorro guardado' : 'Objetivo de ahorro quitado');
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  return (
-    <form className="tarjeta formulario" onSubmit={guardar}>
-      <h2 className="tarjeta__titulo">Objetivo de ahorro mensual</h2>
-      <p className="tenue">Lo que quieren que quede sin gastar cada mes. En Inicio se ve si llegan.</p>
-      <CampoMonto id="objetivo" etiqueta="Por mes" valor={monto} onCambio={setMonto} moneda={moneda} onMoneda={setMoneda} />
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="acciones">
-        <button type="submit" className="boton boton--principal">
-          Guardar objetivo
-        </button>
-      </div>
-    </form>
-  );
-}
+import { descargar } from '../lib/api';
+import { dinero } from '../lib/formato';
 
 /** En escritorio el tema y la cuenta están al pie de la barra lateral. */
 function Apariencia() {
@@ -126,7 +85,6 @@ function Respaldo() {
 
 export default function Ajustes() {
   const { usuario, salir } = useSesion();
-  const { datos: preferencias, error, reintentar } = useApi('/preferencias');
 
   return (
     <>
@@ -135,9 +93,6 @@ export default function Ajustes() {
       </header>
       <div className="dos-columnas dos-columnas--parejas pantalla">
         <div className="pila">
-          <Estado datos={preferencias} error={error} reintentar={reintentar}>
-            {preferencias && <Objetivo preferencias={preferencias} />}
-          </Estado>
           <Apariencia />
           {CALENDARIOS_CONECTADOS_HABILITADOS && <Suscripcion />}
         </div>
@@ -153,7 +108,7 @@ export default function Ajustes() {
             <button type="button" className="boton" onClick={salir}>
               <Icono nombre="salir" tamano={18} /> Cerrar sesión
             </button>
-            <p className="tenue">Las categorías se editan en Movimientos → Categorías.</p>
+            <p className="tenue">Las categorías se editan en Movimientos → Categorías; los topes y el objetivo de ahorro, en Plan.</p>
           </section>
         </div>
       </div>

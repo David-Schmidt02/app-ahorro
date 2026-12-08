@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.dinero import a_pesos, convertir_a_ars
+from app.core.dinero import a_centavos, a_pesos, convertir_a_ars
 from app.core.exceptions import ServicioExternoNoDisponible
 from app.core.fechas import mes_anterior, parsear_mes, siguiente_mes
 from app.models import Categoria, CategoriaPrescindible, Moneda, Movimiento, TipoMovimiento
@@ -20,6 +20,7 @@ from app.schemas.resumen import (
     MesEvolucion,
     PlanOut,
     ResumenOut,
+    Ritmo,
 )
 from app.services.cupo_service import CupoService, cupo_por_dias
 from app.services.plan_service import PlanDelMes
@@ -34,7 +35,7 @@ class ResumenService:
         self.cupos = CupoService(db, hoy)
         self.hoy = hoy
 
-    def del_mes(self, mes: str) -> ResumenOut:
+    def del_mes(self, mes: str, ritmo: Ritmo = Ritmo.SEMANAS) -> ResumenOut:
         inicio = parsear_mes(mes)
         totales = self._totales_por_tipo(inicio)
         ingresos = totales[TipoMovimiento.INGRESO]
@@ -52,7 +53,9 @@ class ResumenService:
 
         preferencias = PreferenciasService(self.db).obtener()
         ahorro = a_pesos(ingresos - gastos)
-        reservado_cupos = a_pesos(self.cupos.reservado(inicio))
+        reservado = self.cupos.reservado(inicio)
+        # La misma cuenta que el ahorro proyectado de Plan: lo cobrado y por cobrar menos lo gastado y lo por venir
+        por_venir = sum(PlanDelMes(self.db, inicio, self.hoy, vencimientos, ritmo).gasto_por_venir(reservado).values())
         es_el_mes_en_curso = inicio == self.hoy.replace(day=1)
         anterior = mes_anterior(inicio)
         prescindibles = self._prescindibles_por_mes(anterior, siguiente_mes(inicio))
@@ -63,8 +66,9 @@ class ResumenService:
             ahorro=ahorro,
             pendiente_ingresos=round(pendiente_ingresos, 2),
             pendiente_gastos=round(pendiente_gastos, 2),
-            reservado_cupos=reservado_cupos,
-            proyeccion=round(ahorro + pendiente_ingresos - pendiente_gastos - reservado_cupos, 2),
+            reservado_cupos=a_pesos(reservado),
+            estimado_resto=a_pesos(por_venir - a_centavos(pendiente_gastos) - reservado),
+            proyeccion=a_pesos(ingresos + a_centavos(pendiente_ingresos) - gastos - por_venir),
             objetivo=a_pesos(preferencias.objetivo_centavos),
             objetivo_moneda=preferencias.objetivo_moneda,
             objetivo_ars=self._objetivo_en_pesos(preferencias.objetivo_centavos, preferencias.objetivo_moneda),
@@ -116,14 +120,14 @@ class ResumenService:
             objetivo_ars=self._objetivo_en_pesos(preferencias.objetivo_centavos, preferencias.objetivo_moneda),
         )
 
-    def plan(self, mes: str) -> PlanOut:
+    def plan(self, mes: str, ritmo: Ritmo = Ritmo.SEMANAS) -> PlanOut:
         """El plan del mes acumulado día a día contra lo gastado (y lo proyectado desde hoy), con el ahorro de cada uno."""
         inicio = parsear_mes(mes)
-        datos = PlanDelMes(self.db, inicio, self.hoy, self.programados.vencimientos(mes))
+        datos = PlanDelMes(self.db, inicio, self.hoy, self.programados.vencimientos(mes), ritmo)
         plan = datos.plan_por_dia()
         gastado = datos.gastado_por_dia()
         futuro = self.hoy < inicio
-        proyeccion = datos.proyeccion_por_dia(plan) if not futuro and self.hoy < datos.fin else {}
+        proyeccion = datos.gasto_por_venir(self.cupos.reservado(inicio)) if not futuro and self.hoy < datos.fin else {}
         dias = []
         plan_acumulado = gastado_acumulado = 0
         for dia in datos.dias:
