@@ -1322,6 +1322,53 @@ a {
   outline-offset: 1px;
 }
 
+/* En una tarjeta angosta el monto sube al renglón del nombre y el detalle y la barra usan todo el ancho */
+@container (max-width: 479px) {
+  .renglon--tope {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'icono titulo importe'
+      'icono detalle detalle'
+      'icono barra barra';
+    gap: 2px 12px;
+    align-items: center;
+  }
+
+  .renglon--tope > :first-child {
+    grid-area: icono;
+    align-self: start;
+  }
+
+  .renglon--tope .renglon__texto {
+    display: contents;
+  }
+
+  .renglon--tope .renglon__titulo {
+    grid-area: titulo;
+    white-space: normal;
+  }
+
+  .renglon--tope .renglon__detalle {
+    grid-area: detalle;
+  }
+
+  .renglon--tope .mini-barra {
+    grid-area: barra;
+    margin-top: 4px;
+  }
+
+  .renglon--tope .importe {
+    grid-area: importe;
+  }
+}
+
+.importe__periodo {
+  font-size: 0.85em;
+  font-weight: 500;
+  color: var(--tinta-2);
+}
+
 /* ---------- Libreta de movimientos ---------- */
 
 /* El margen rojo de la libreta es parte del fondo: sigue al contenido cuando la libreta se desplaza por dentro */
