@@ -241,7 +241,7 @@ function usoDelMes(datos, resumen) {
   return uso;
 }
 
-function ListaTopes({ categorias, uso, mes, onEditar, onNuevo }) {
+function ListaTopes({ categorias, uso, onEditar, onNuevo }) {
   return (
     <section className="tarjeta">
       <header className="tarjeta__cabecera">
@@ -264,13 +264,13 @@ function ListaTopes({ categorias, uso, mes, onEditar, onNuevo }) {
           const pasado = usado && usado.gastado > usado.tope;
           return (
             <li key={c.id}>
-              <button type="button" className="renglon renglon--boton" onClick={() => onEditar(c)}>
+              <button type="button" className="renglon renglon--boton renglon--tope" onClick={() => onEditar(c)}>
                 <IconoCategoria icono={c.icono} color={c.color} />
                 <span className="renglon__texto">
                   <span className="renglon__titulo">{c.nombre}</span>
                   <span className={`renglon__detalle${pasado ? ' es-alerta' : ''}`}>
-                    {tope.periodo === 'semana' ? 'Cupo semanal' : 'Presupuesto mensual'}
-                    {usado && ` · en ${nombreMesSolo(mes)}, ${dinero(usado.gastado)} de ${dinero(usado.tope)}`}
+                    {tope.periodo === 'semana' ? 'Cupo' : 'Presupuesto'}
+                    {usado && ` · ${dinero(usado.gastado)} de ${dinero(usado.tope)}`}
                   </span>
                   {usado && (
                     <span className={`mini-barra${pasado ? ' es-pasada' : ''}`} style={{ '--color': c.color }} aria-hidden="true">
@@ -279,7 +279,7 @@ function ListaTopes({ categorias, uso, mes, onEditar, onNuevo }) {
                   )}
                 </span>
                 <span className="importe">
-                  {dinero(tope.monto)} por {tope.periodo}
+                  {dinero(tope.monto)} <span className="importe__periodo">por {tope.periodo}</span>
                 </span>
                 <Icono nombre="editar" tamano={18} className="renglon__accion" />
               </button>
@@ -332,7 +332,7 @@ export default function PlanCupos() {
             <div className="dos-columnas dos-columnas--parejas pantalla">
               <div className="pila">
                 {datos.cupos.length > 0 && <Aporte datos={datos} />}
-                <ListaTopes categorias={conTope} uso={usoDelMes(datos, resumen)} mes={mes} onEditar={editar} onNuevo={nuevo} />
+                <ListaTopes categorias={conTope} uso={usoDelMes(datos, resumen)} onEditar={editar} onNuevo={nuevo} />
               </div>
               {datos.cupos.length > 0 && (
                 <div className="pila">
