@@ -1559,6 +1559,27 @@ input[type='checkbox'] {
   white-space: nowrap;
 }
 
+/* Elegir un mes cualquiera con flechas, como la primera cuota al editar */
+.paso-mes {
+  align-items: center;
+}
+
+.segmentado.paso-mes button {
+  flex: none;
+  width: 32px;
+  padding: 0;
+}
+
+.paso-mes__nombre {
+  flex: 1;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .segmentado--ancho button {
   flex: 1;
 }

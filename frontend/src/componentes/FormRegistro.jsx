@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
 import { api } from '../lib/api';
-import { hoy, mesActual, nombreMes, nombreMesSolo, sumarMeses } from '../lib/fechas';
+import { hoy, mesActual, mesesEntre, nombreMes, nombreMesSolo, sumarMeses } from '../lib/fechas';
 import { dinero, montoATexto, parsearMonto } from '../lib/formato';
 import CampoMonto from './CampoMonto';
 import Icono from './Icono';
@@ -56,8 +56,8 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
   const [dia, setDia] = useState(programado?.dia ?? Number(hoy().slice(8)));
   const [cuotas, setCuotas] = useState(programado?.cuotas ?? 6);
   const [meses, setMeses] = useState(programado?.meses ?? null);
-  // null = automático: este mes si el día todavía no pasó, si no el próximo
-  const [desdeElegido, setDesdeElegido] = useState(null);
+  // null = automático: este mes si el día todavía no pasó, si no el próximo. Al editar, el de lo guardado
+  const [desdeElegido, setDesdeElegido] = useState(programado?.cuotas ? programado.desde : null);
   const [error, setError] = useState(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -98,7 +98,7 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
     const valor = parsearMonto(monto);
     if (!valor) return setError('Ingresá un monto mayor a cero');
     if (!categoria) return setError('Elegí una categoría');
-    if (enCuotas && !editando && !(Number(cuotas) >= 2 && Number(cuotas) <= 72)) return setError('Las cuotas van de 2 a 72');
+    if (enCuotas && !(Number(cuotas) >= 2 && Number(cuotas) <= 72)) return setError('Las cuotas van de 2 a 72');
     if (modo === 'mensual' && meses?.length === 0) return setError('Elegí al menos un mes, o «Todos los meses»');
     if (!editando) recordarCategoria(tipo, categoria.id);
     const comunes = { monto: valor, moneda, categoria_id: categoria.id };
@@ -110,7 +110,10 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
     }
     const titulo = nombre.trim() || categoria.nombre;
     const cuando = seRepite ? { dia, ...(modo === 'mensual' && { meses }) } : { fecha };
-    if (programado) return enviar('PATCH', `/programados/${programado.id}`, { ...comunes, nombre: titulo, ...cuando }, 'Cambios guardados');
+    if (programado) {
+      const plazo = enCuotas && { cuotas: Number(cuotas), desde };
+      return enviar('PATCH', `/programados/${programado.id}`, { ...comunes, nombre: titulo, ...cuando, ...plazo }, 'Cambios guardados');
+    }
     return enviar(
       'POST',
       '/programados',
@@ -136,6 +139,7 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
   const reactivar = () => enviar('PATCH', `/programados/${programado.id}`, { hasta: null }, `${programado.nombre} vuelve a estar vigente`);
 
   const valorCuota = parsearMonto(monto);
+  const cuotaDeEsteMes = mesesEntre(desde, actual) + 1;
   const etiquetaMonto = enCuotas ? 'Monto de cada cuota' : modo === 'mensual' ? 'Monto estimado' : 'Monto';
   const etiquetaNombre = ahora ? 'Detalle (opcional)' : 'Nombre (opcional)';
   const ejemplo = { ahora: esGasto ? 'Ej.: verdulería' : 'Ej.: sueldo de octubre', mensual: esGasto ? 'Ej.: Alquiler' : 'Ej.: Sueldo', cuotas: 'Ej.: Heladera', unica: 'Ej.: Seguro del auto' }[modo];
@@ -176,7 +180,7 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
       {seRepite && <SelectorDia etiqueta={esGasto ? 'Vence' : 'Se cobra'} valor={dia} onCambio={setDia} />}
       {modo === 'mensual' && <SelectorMeses valor={meses} onCambio={setMeses} />}
 
-      {seRepite && !editando && (
+      {seRepite && (!editando || enCuotas) && (
         <div className="campos-en-fila">
           {enCuotas && (
             <label className="campo">
@@ -186,21 +190,36 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
           )}
           <div className="campo">
             <span id="desde-etiqueta">{enCuotas ? 'Primera cuota' : 'Desde'}</span>
-            <div className="segmentado segmentado--chico" role="group" aria-labelledby="desde-etiqueta">
-              {[actual, sumarMeses(actual, 1)].map((m) => (
-                <button key={m} type="button" aria-pressed={desde === m} onClick={() => setDesdeElegido(m)}>
-                  {nombreMesSolo(m)}
+            {/* Al editar, la primera cuota puede ser cualquier mes: una compra que viene de antes */}
+            {editando ? (
+              <div className="segmentado segmentado--chico paso-mes" role="group" aria-labelledby="desde-etiqueta">
+                <button type="button" onClick={() => setDesdeElegido(sumarMeses(desde, -1))} aria-label="Un mes antes">
+                  <Icono nombre="izquierda" tamano={16} />
                 </button>
-              ))}
-            </div>
+                <span className="paso-mes__nombre">{nombreMes(desde)}</span>
+                <button type="button" onClick={() => setDesdeElegido(sumarMeses(desde, 1))} aria-label="Un mes después">
+                  <Icono nombre="derecha" tamano={16} />
+                </button>
+              </div>
+            ) : (
+              <div className="segmentado segmentado--chico" role="group" aria-labelledby="desde-etiqueta">
+                {[actual, sumarMeses(actual, 1)].map((m) => (
+                  <button key={m} type="button" aria-pressed={desde === m} onClick={() => setDesdeElegido(m)}>
+                    {nombreMesSolo(m)}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {enCuotas && !editando && valorCuota > 0 && Number(cuotas) >= 2 && (
+      {enCuotas && valorCuota > 0 && Number(cuotas) >= 2 && (
         <p className="tenue">
           {cuotas} cuotas de {dinero(valorCuota, moneda)}: {dinero(valorCuota * Number(cuotas), moneda)} en total, la última en{' '}
-          {nombreMes(sumarMeses(desde, Number(cuotas) - 1))}. Cada una aparece en Pagos y cobros para marcarla.
+          {nombreMes(sumarMeses(desde, Number(cuotas) - 1))}.
+          {cuotaDeEsteMes >= 1 && cuotaDeEsteMes <= Number(cuotas) && ` En ${nombreMesSolo(actual)} va la cuota ${cuotaDeEsteMes}.`}
+          {!editando && ' Cada una aparece en Pagos y cobros para marcarla.'}
         </p>
       )}
 
@@ -221,11 +240,6 @@ export default function FormRegistro({ movimiento, programado, tipoInicial = 'ga
         </button>
       </div>
 
-      {programado && enCuotas && (
-        <p className="tenue">
-          {programado.cuotas} cuotas, de {nombreMes(programado.desde)} a {nombreMes(programado.hasta)}.
-        </p>
-      )}
       {programado && modo === 'mensual' && (
         <p className="tenue con-accion">
           {programado.hasta ? (

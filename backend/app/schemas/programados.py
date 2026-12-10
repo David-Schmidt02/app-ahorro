@@ -55,6 +55,8 @@ class ProgramadoUpdate(BaseModel):
     fecha: date | None = None
     hasta: Mes | None = Field(None, description="Último mes en que aplica; null lo deja vigente")
     meses: Meses = Field(None, description="Meses del año en que se paga; vacío o null, todos")
+    cuotas: int | None = Field(None, ge=2, le=72, description="Otra cantidad de cuotas, solo en una compra en cuotas")
+    desde: Mes | None = Field(None, description="Otro mes de la primera cuota, solo en una compra en cuotas")
 
 
 class ProgramadoOut(BaseModel):

@@ -27,6 +27,13 @@ export function sumarMeses(mes, n) {
   return aISO(fecha).slice(0, 7);
 }
 
+/** Meses de `desde` a `hasta` (YYYY-MM): 0 si son el mismo. */
+export function mesesEntre(desde, hasta) {
+  const [a1, m1] = desde.split('-').map(Number);
+  const [a2, m2] = hasta.split('-').map(Number);
+  return (a2 - a1) * 12 + (m2 - m1);
+}
+
 export function nombreMes(mes, { conAnio = true } = {}) {
   const [anio, numero] = mes.split('-').map(Number);
   const nombre = MESES[numero - 1];
