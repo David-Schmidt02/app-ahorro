@@ -1638,6 +1638,16 @@ input[type='checkbox'] {
   flex: 1.2 1 220px;
 }
 
+/* En el celular el buscador y el botón de filtros comparten la fila */
+.libreta-controles--fila {
+  flex-wrap: nowrap;
+}
+
+.libreta-controles--fila > .buscador {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .buscador {
   display: flex;
   align-items: center;
@@ -2588,6 +2598,21 @@ path.anillo {
   box-shadow: var(--sombra);
   color: var(--tinta);
   font-weight: 600;
+}
+
+.boton-filtros--icono {
+  position: relative;
+  justify-content: center;
+  width: 46px;
+  padding: 0;
+}
+
+/* Sin texto, la cuenta de filtros activos va como globito en la esquina */
+.boton-filtros--icono .boton-filtros__cuenta {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  box-shadow: 0 0 0 2px var(--papel);
 }
 
 .boton-filtros__texto {
