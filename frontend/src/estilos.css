@@ -1966,6 +1966,17 @@ input[type='checkbox'] {
   animation: subir 0.22s ease-out;
 }
 
+/* Al soltarla, la hoja termina el recorrido hacia su tamaño; mientras sigue al dedo, sin demora */
+.hoja {
+  transition:
+    height 0.2s ease-out,
+    transform 0.2s ease-out;
+}
+
+.hoja.es-arrastrada {
+  transition: none;
+}
+
 /* Con una hoja abierta la página de atrás queda quieta */
 html:has(dialog[open]) {
   overflow: hidden;
@@ -2004,7 +2015,7 @@ html:has(dialog[open]) {
   padding: 2px 12px 8px 20px;
 }
 
-/* La barrita de arriba: un toque (o arrastrar hacia arriba) agranda la hoja a toda la pantalla */
+/* La barrita de arriba: un toque alterna entre su tamaño y toda la pantalla */
 .hoja__agarradera {
   display: block;
   width: 100%;
