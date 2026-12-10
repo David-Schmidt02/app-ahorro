@@ -871,6 +871,14 @@ a {
   white-space: normal;
 }
 
+/* En el celular la explicación va en una hoja, con letra de lectura */
+.ayuda__texto {
+  margin: 0;
+  color: var(--tinta-2);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
 /* ---------- Medidor de ahorro (zonas contra el objetivo) ---------- */
 
 .medidor {
