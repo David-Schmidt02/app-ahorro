@@ -131,7 +131,7 @@ function Libreta() {
   return (
     <div className="dos-columnas pantalla">
       <div className="pila">
-        <div className="libreta-controles">
+        <div className={`libreta-controles${enHoja ? ' libreta-controles--fila' : ''}`}>
           {!enHoja && <SelectorTipo tipo={tipo} onElegir={elegirTipo} />}
           <div className="buscador">
             <Icono nombre="buscar" tamano={18} className="buscador__icono" />
@@ -150,7 +150,7 @@ function Libreta() {
           </div>
           {enHoja && (
             <Filtros
-              resumen="Filtros"
+              soloIcono
               activos={Number(Boolean(tipo)) + categoriaIds.length}
               onLimpiar={() => {
                 setTipo('');

@@ -5,15 +5,23 @@ import Icono from './Icono';
 /**
  * Filtros de una vista en pantallas angostas: un botón con lo elegido que abre una hoja desde abajo.
  * Cada vista decide con `usePantallaAngosta` cuándo usarlo y cuándo dejar los controles a la vista.
+ * Con `soloIcono` el botón muestra solo el ícono y la cuenta, para compartir la fila con un buscador.
  */
-export default function Filtros({ titulo = 'Filtros', resumen, activos = 0, onLimpiar, textoListo = 'Listo', children }) {
+export default function Filtros({ titulo = 'Filtros', resumen, soloIcono = false, activos = 0, onLimpiar, textoListo = 'Listo', children }) {
   const [abierta, setAbierta] = useState(false);
 
   return (
     <>
-      <button type="button" className="boton-filtros" aria-haspopup="dialog" onClick={() => setAbierta(true)}>
+      <button
+        type="button"
+        className={`boton-filtros${soloIcono ? ' boton-filtros--icono' : ''}`}
+        aria-haspopup="dialog"
+        aria-label={soloIcono ? titulo : undefined}
+        title={soloIcono ? titulo : undefined}
+        onClick={() => setAbierta(true)}
+      >
         <Icono nombre="filtros" tamano={18} />
-        <span className="boton-filtros__texto">{resumen}</span>
+        {!soloIcono && <span className="boton-filtros__texto">{resumen}</span>}
         {activos > 0 && (
           <span className="boton-filtros__cuenta" aria-label={`${activos} activo${activos > 1 ? 's' : ''}`}>
             {activos}

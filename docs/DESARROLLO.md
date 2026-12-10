@@ -79,6 +79,7 @@ La mascota (easter egg) sigue en el código, desactivada con `MASCOTA_HABILITADA
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 2.11.4 | 2026-12-10 | Movimientos en el celular: el buscador y el botón de filtros comparten la fila, y el botón muestra solo el ícono (con nombre accesible y título); la cantidad de filtros activos va en un globito en la esquina. Se vuelve atrás con 2.11.3. |
 | 2.11.3 | 2026-12-10 | Ajustes › Apariencia en el celular: el selector de tema muestra solo los íconos de Sistema, Claro y Oscuro (con nombre accesible y título), como en la barra lateral de escritorio, para que no se desborde. Se vuelve atrás con 2.11.2. |
 | 2.11.2 | 2026-12-08 | Plan › Topes en el celular: en una tarjeta angosta el monto del tope sube al renglón del nombre y el detalle y la barra de avance usan todo el ancho, en lugar de apretarse en una columna. El detalle queda más corto («Cupo · $ X de $ Y») y el período del monto va más chico. Se vuelve atrás con 2.11.1. |
 | 2.11.1 | 2026-12-08 | Cambiar el ritmo (4 semanas o 3 meses) ya no hace parpadear toda la pantalla: `useApi` conserva los datos mientras no cambia el mes (`conserva`). Los botones con aspecto de enlace (`enlace-boton`) pasan a botones de la app: «Principales / Todas» en la torta es un selector, y las acciones («Ver noviembre», «Ver el mes», «Ponerle tope», «Ver todo», mostrar registrados o salteados) son `boton--chico` o `boton--mini`. Se vuelve atrás con 2.11.0. |

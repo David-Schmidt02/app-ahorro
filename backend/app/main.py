@@ -29,7 +29,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 def crear_app() -> FastAPI:
-    app = FastAPI(title="App Ahorro", version="2.11.3", lifespan=lifespan)
+    app = FastAPI(title="App Ahorro", version="2.11.4", lifespan=lifespan)
     registrar_handlers(app)
 
     api = APIRouter(prefix="/api")
