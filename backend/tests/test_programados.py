@@ -91,6 +91,36 @@ def test_compra_en_cuotas_termina_sola_y_numera_cada_cuota(api):
     assert _vencimientos(api, "2026-10") == []
 
 
+def test_editar_la_cantidad_y_la_primera_cuota(api):
+    heladera = _alquiler(api, nombre="Heladera", dia=10, desde="2026-11", cuotas=3, monto=150000)
+    editada = api.patch(f"/api/programados/{heladera['id']}", json={"cuotas": 6, "desde": "2026-09"})
+    assert editada.status_code == 200, editada.text
+    assert (editada.json()["cuotas"], editada.json()["desde"], editada.json()["hasta"]) == (6, "2026-09", "2027-02")
+    assert _vencimientos(api, "2026-12")[0]["cuota"] == 4
+    assert _vencimientos(api, "2027-02")[0]["cuota"] == 6
+    assert _vencimientos(api, "2027-03") == []
+
+
+def test_una_cuota_pagada_no_queda_afuera_al_editar(api):
+    heladera = _alquiler(api, nombre="Heladera", dia=10, desde="2026-11", cuotas=3, monto=150000)
+    api.post(f"/api/programados/{heladera['id']}/pagar", json={"mes": "2026-11"})
+    assert _ajustar(api, heladera, "2027-01", monto=1000).status_code == 204
+
+    afuera = api.patch(f"/api/programados/{heladera['id']}", json={"desde": "2026-12"})
+    assert afuera.status_code == 422
+    assert "2026-11" in afuera.json()["detail"]
+
+    # Con menos cuotas el ajuste de enero queda afuera y se descarta
+    assert api.patch(f"/api/programados/{heladera['id']}", json={"cuotas": 2}).json()["hasta"] == "2026-12"
+    assert api.patch(f"/api/programados/{heladera['id']}", json={"cuotas": 3}).status_code == 200
+    assert _vencimientos(api, "2027-01")[0]["monto"] == 150000
+
+
+def test_solo_una_compra_en_cuotas_cambia_sus_cuotas(api):
+    alquiler = _alquiler(api)
+    assert api.patch(f"/api/programados/{alquiler['id']}", json={"cuotas": 3}).status_code == 422
+
+
 def test_solo_los_pagos_mensuales_van_en_cuotas(api):
     cobro = api.post(
         "/api/programados",

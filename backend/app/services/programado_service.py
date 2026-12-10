@@ -62,10 +62,12 @@ class ProgramadoService:
             programado.monto_centavos = a_centavos(cambios["monto"])
         if cambios.get("moneda") is not None:
             programado.moneda = cambios["moneda"]
+        if cambios.get("cuotas") is not None or cambios.get("desde") is not None:
+            self._cambiar_cuotas(programado, cambios.get("cuotas"), cambios.get("desde"))
         if programado.frecuencia == Frecuencia.MENSUAL:
             if cambios.get("dia") is not None:
                 programado.dia = cambios["dia"]
-            if "hasta" in cambios:
+            if "hasta" in cambios and not programado.cuotas:
                 programado.hasta = parsear_mes(cambios["hasta"]) if cambios["hasta"] else None
             if "meses" in cambios:
                 if cambios["meses"] and programado.cuotas:
@@ -76,6 +78,26 @@ class ProgramadoService:
             programado.desde = cambios["fecha"].replace(day=1)
         self.db.commit()
         return self.obtener(programado_id)
+
+    def _cambiar_cuotas(self, programado: Programado, cuotas: int | None, desde: str | None) -> None:
+        """Otra cantidad de cuotas o mes de la primera: la última se recalcula. Una cuota pagada no puede quedar
+        afuera; los ajustes de meses que quedan afuera se descartan."""
+        if not programado.cuotas:
+            raise ReglaDeNegocio("Solo una compra en cuotas cambia la cantidad de cuotas o el mes de la primera")
+        nuevo_desde = parsear_mes(desde) if desde else programado.desde
+        nuevo_hasta = sumar_meses(nuevo_desde, (cuotas or programado.cuotas) - 1)
+        afuera = (Movimiento.periodo < nuevo_desde) | (Movimiento.periodo > nuevo_hasta)
+        pagadas = self.db.scalars(
+            select(Movimiento.periodo).where(Movimiento.programado_id == programado.id, afuera).order_by(Movimiento.periodo)
+        ).all()
+        if pagadas:
+            meses = ", ".join(p.strftime("%Y-%m") for p in pagadas)
+            raise ReglaDeNegocio(f"Ya hay cuotas pagadas en {meses}: quedarían afuera. Borrá esos pagos o elegí otras fechas")
+        for ajuste in programado.ajustes:
+            if not nuevo_desde <= ajuste.periodo <= nuevo_hasta:
+                self.db.delete(ajuste)
+        programado.cuotas = cuotas or programado.cuotas
+        programado.desde, programado.hasta = nuevo_desde, nuevo_hasta
 
     def eliminar(self, programado_id: int) -> None:
         """Los movimientos ya pagados quedan, solo pierden el vínculo."""
