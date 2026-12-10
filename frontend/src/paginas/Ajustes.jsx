@@ -16,12 +16,12 @@ function Apariencia() {
       <h2 className="tarjeta__titulo">Apariencia</h2>
       <div className="segmentado" role="group" aria-label="Tema">
         {TEMAS.map((t) => (
-          <button key={t.valor} type="button" aria-pressed={tema === t.valor} onClick={() => setTema(t.valor)}>
-            <Icono nombre={t.icono} tamano={18} /> {t.nombre}
+          <button key={t.valor} type="button" aria-pressed={tema === t.valor} onClick={() => setTema(t.valor)} aria-label={t.nombre} title={t.nombre}>
+            <Icono nombre={t.icono} tamano={20} />
           </button>
         ))}
       </div>
-      <p className="tenue">«Sistema» sigue el modo claro u oscuro del dispositivo.</p>
+      <p className="tenue">La primera opción sigue el modo claro u oscuro del dispositivo.</p>
     </section>
   );
 }
