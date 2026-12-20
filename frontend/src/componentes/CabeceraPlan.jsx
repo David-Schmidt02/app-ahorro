@@ -1,12 +1,11 @@
 import { NavLink } from 'react-router-dom';
+import Cabecera from './Cabecera';
 import Icono from './Icono';
-import SelectorMes from './SelectorMes';
 
 /** Cabecera de Plan, igual en las tres pestañas: el mes a la izquierda y las pestañas a la derecha. */
 export default function CabeceraPlan() {
   return (
-    <header className="cabecera">
-      <SelectorMes />
+    <Cabecera>
       <nav className="segmentado segmentado--pestanas" aria-label="Plan">
         <NavLink to="/plan/resumen" className="pestana">
           <Icono nombre="lineas" tamano={18} /> Resumen
@@ -18,6 +17,6 @@ export default function CabeceraPlan() {
           <Icono nombre="calendario" tamano={18} /> Topes
         </NavLink>
       </nav>
-    </header>
+    </Cabecera>
   );
 }

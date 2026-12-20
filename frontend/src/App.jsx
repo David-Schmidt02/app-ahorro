@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import Marco from './componentes/Marco';
 import { useSesion } from './estado/contextos';
 import ProveedorApp from './estado/ProveedorApp';
+import Ahorro from './paginas/Ahorro';
 import Ajustes from './paginas/Ajustes';
 import Calendario from './paginas/Calendario';
 import Fijos from './paginas/Fijos';
@@ -31,6 +32,7 @@ export default function App() {
               <Route path="cupos" element={<PlanCupos />} />
             </Route>
             <Route path="fijos" element={<Navigate to="/plan/fijos" replace />} />
+            <Route path="ahorro" element={<Ahorro />} />
             <Route path="calendario" element={<Calendario />} />
             <Route path="ajustes" element={<Ajustes />} />
             <Route path="*" element={<Navigate to="/" replace />} />

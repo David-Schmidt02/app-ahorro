@@ -11,6 +11,7 @@ from app.core.fechas import hoy_local
 from app.core.security import leer_token
 from app.database import get_db
 from app.models import Usuario
+from app.services.ahorro_service import AhorroService
 from app.services.calendario_externo_service import CalendarioExternoService, descargar_ics
 from app.services.cotizacion_service import CotizacionService, obtener_cotizacion_blue
 from app.services.movimiento_service import MovimientoService
@@ -69,6 +70,13 @@ def resumen_service(db: DbDep, programados: ProgramadosDep, fecha_hoy: HoyDep) -
 
 
 ResumenDep = Annotated[ResumenService, Depends(resumen_service)]
+
+
+def ahorro_service(db: DbDep, cotizaciones: CotizacionDep, resumen: ResumenDep, fecha_hoy: HoyDep) -> AhorroService:
+    return AhorroService(db, cotizaciones, resumen, fecha_hoy)
+
+
+AhorroDep = Annotated[AhorroService, Depends(ahorro_service)]
 
 
 def calendario_externo_service(db: DbDep) -> CalendarioExternoService:

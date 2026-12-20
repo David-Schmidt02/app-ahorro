@@ -161,6 +161,30 @@ class Movimiento(Base):
     creado_por: Mapped[Usuario | None] = relationship(lazy="joined")
 
 
+class AporteAhorro(Base):
+    """Plata que se guarda (monto positivo) o se retira (negativo) del ahorro de una persona o del pozo común.
+    No es un movimiento: guardar no es gastar, así que no toca el mes ni los topes."""
+
+    __tablename__ = "aportes_ahorro"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int | None] = mapped_column(
+        ForeignKey("usuarios.id", ondelete="RESTRICT"), comment="De quién es; nulo es el pozo común"
+    )
+    monto_centavos: Mapped[int]
+    moneda: Mapped[Moneda] = mapped_column(_enum(Moneda), default=Moneda.ARS)
+    monto_ars_centavos: Mapped[int] = mapped_column(comment="Al blue del día en que se cargó")
+    fecha: Mapped[date]
+    periodo: Mapped[date | None] = mapped_column(
+        comment="Mes de cuyo ahorro sale (día 1); nulo si ya lo tenían o es un retiro"
+    )
+    nota: Mapped[str | None] = mapped_column(String(120))
+    creado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    creado_en: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    usuario: Mapped[Usuario | None] = relationship(foreign_keys=[usuario_id], lazy="joined")
+
+
 class Evento(Base):
     __tablename__ = "eventos"
 

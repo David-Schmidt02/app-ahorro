@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Cabecera from '../componentes/Cabecera';
 import { Externos, Suscripcion } from '../componentes/Calendarios';
 import Icono from '../componentes/Icono';
 import { CALENDARIOS_CONECTADOS_HABILITADOS } from '../config/features';
@@ -39,7 +40,7 @@ function Dolar() {
           <br />
           <span className="tenue">
             Se usa la venta para pasar a pesos lo que se carga en dólares. Actualizada{' '}
-            {new Date(`${datos.obtenida_en}Z`).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}.
+            {new Date(`${datos.obtenida_en}Z`).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: false })}.
           </span>
         </p>
       )}
@@ -88,17 +89,15 @@ export default function Ajustes() {
 
   return (
     <>
-      <header className="cabecera">
-        <h1 className="cabecera__titulo">Ajustes</h1>
-      </header>
+      <Cabecera titulo="Ajustes" accesos />
       <div className="dos-columnas dos-columnas--parejas pantalla">
         <div className="pila">
           <Apariencia />
           {CALENDARIOS_CONECTADOS_HABILITADOS && <Suscripcion />}
+          <Dolar />
         </div>
         <div className="pila">
           {CALENDARIOS_CONECTADOS_HABILITADOS && <Externos />}
-          <Dolar />
           <Respaldo />
           <section className="tarjeta solo-celular">
             <h2 className="tarjeta__titulo">Cuenta</h2>
