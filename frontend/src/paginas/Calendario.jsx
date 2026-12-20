@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import Cabecera from '../componentes/Cabecera';
 import Estado from '../componentes/Estado';
 import Hoja from '../componentes/Hoja';
 import Icono, { IconoEvento } from '../componentes/Icono';
-import SelectorMes from '../componentes/SelectorMes';
 import { CALENDARIOS_CONECTADOS_HABILITADOS } from '../config/features';
 import { SelectorFecha } from '../componentes/Selectores';
 import { useApp } from '../estado/contextos';
@@ -279,9 +279,7 @@ export default function Calendario() {
 
   return (
     <>
-      <header className="cabecera">
-        <SelectorMes />
-      </header>
+      <Cabecera accesos />
       <Estado datos={datos} error={error} reintentar={reintentar}>
         <div className="dos-columnas pantalla">
           <div className="pila">

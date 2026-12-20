@@ -10,6 +10,9 @@ export function dinero(monto, moneda = 'ARS', { signo = false } = {}) {
   return `${menos}${prefijo}\u00a0${numero}`;
 }
 
+/** «$ 10.000 y US$ 100»: lo que hay en cada moneda. */
+export const dineroPorMoneda = ({ ars, usd }) => [(ars || !usd) && dinero(ars), usd && dinero(usd, 'USD')].filter(Boolean).join(' y ');
+
 /** Interpreta lo que se tipea en Argentina: "1.500" = mil quinientos, "1500,50" = con centavos. */
 export function parsearMonto(texto) {
   let limpio = String(texto ?? '').replace(/[\s$]/g, '');

@@ -67,7 +67,7 @@ backend/app/
   routers/           endpoints delgados
   core/              excepciones de dominio, seguridad, dinero y fechas
 frontend/src/
-  paginas/           Inicio, Movimientos, Plan (Resumen, Fijos y Cupos), Calendario, Ajustes, Ingreso
+  paginas/           Inicio, Movimientos, Plan (Resumen, Fijos y Cupos), Ahorro, Calendario, Ajustes, Ingreso
   componentes/       barra del mes, hojas de carga y pago, torta, cierre del mes, calendarios…
   estado/            sesión, mes elegido, refresco de datos
   lib/               cliente de la API, formato de montos y fechas
@@ -79,6 +79,7 @@ La mascota (easter egg) sigue en el código, desactivada con `MASCOTA_HABILITADA
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 2.14.0 | 2026-12-19 | Sección Ahorro: aportes y retiros por persona y del pozo común, en pesos o dólares, y lo que falta guardar de cada mes (tabla nueva, sin ALTER). El cierre del mes suma un botón para guardarlo. En el celular ocupa el lugar de Calendario, que pasa a un ícono en Inicio. Se vuelve atrás con 2.13.0. |
 | 2.13.0 | 2026-12-10 | Hojas del celular: siguen al dedo desde cualquier parte (agarradera, título o contenido); hacia arriba crecen hasta toda la pantalla y hacia abajo se achican o se cierran. Un toque fuera de los controles (botones, chips, campos) las agranda. Ya agrandadas, el contenido se desplaza normal. Se vuelve atrás con 2.12.1. |
 | 2.12.1 | 2026-12-10 | Las ayudas («?») en el celular se abren en una hoja desde abajo en lugar del globo, que se salía de la pantalla y la ensanchaba. En escritorio siguen como globo. Se vuelve atrás con 2.12.0. |
 | 2.12.0 | 2026-12-10 | Editar una compra en cuotas cambia también la cantidad de cuotas y el mes de la primera (cualquier mes, con flechas); la última se recalcula y el formulario dice qué cuota va este mes. Una cuota ya pagada no puede quedar afuera; los cambios de un solo mes que quedan afuera se descartan. Se vuelve atrás con 2.11.4. |

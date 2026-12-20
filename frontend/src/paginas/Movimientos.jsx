@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import AdminCategorias from '../componentes/AdminCategorias';
+import Cabecera from '../componentes/Cabecera';
 import Estado from '../componentes/Estado';
 import Filtros, { GrupoFiltro } from '../componentes/Filtros';
 import Icono, { IconoCategoria } from '../componentes/Icono';
 import Indicadores from '../componentes/Indicadores';
-import SelectorMes from '../componentes/SelectorMes';
 import Torta from '../componentes/Torta';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
@@ -286,8 +286,7 @@ export default function Movimientos() {
 
   return (
     <>
-      <header className="cabecera">
-        <SelectorMes />
+      <Cabecera>
         <div className="segmentado segmentado--pestanas" role="tablist" aria-label="Vista">
           <button type="button" role="tab" aria-selected={vista === 'libreta'} onClick={() => setVista('libreta')}>
             <Icono nombre="lista" tamano={18} /> Libreta
@@ -296,7 +295,7 @@ export default function Movimientos() {
             <Icono nombre="categorias" tamano={18} /> Categorías
           </button>
         </div>
-      </header>
+      </Cabecera>
       {vista === 'libreta' ? <Libreta /> : <AdminCategorias />}
     </>
   );

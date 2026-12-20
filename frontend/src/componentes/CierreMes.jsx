@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import FormAporte from './FormAporte';
+import Hoja from './Hoja';
 import Icono from './Icono';
 import { useApp } from '../estado/contextos';
 import { useApi } from '../estado/useApi';
@@ -59,13 +62,27 @@ function Datos({ cerrado, mes }) {
   );
 }
 
-/** En la primera quincena, el resumen del mes que terminó: ahorro contra el objetivo y qué cambió. */
+/** Cuánto de lo ahorrado en el mes ya guardaron. */
+function Guardado({ delMes }) {
+  const { guardado, sin_guardar: falta } = delMes;
+  if (guardado === 0) return null;
+  return (
+    <p className="cierre__guardado">
+      {falta > 0 ? `Ya guardaron ${dinero(guardado)}: quedan ${dinero(falta)} sin guardar. ` : `Guardaron ${dinero(guardado)}. `}
+      <Link to="/ahorro">Ver el ahorro</Link>
+    </p>
+  );
+}
+
+/** En la primera quincena, el resumen del mes que terminó: ahorro contra el objetivo, qué cambió y el botón para guardarlo. */
 export default function CierreMes() {
   const { mes, setMes } = useApp();
   const cerradoMes = sumarMeses(mesActual(), -1);
   const [oculto, setOculto] = useState(() => descartado(cerradoMes));
   const visible = mes === mesActual() && avanceDelMes(mes).dia <= ULTIMO_DIA_VISIBLE && !oculto;
   const { datos: cerrado } = useApi(visible ? `/resumen?mes=${cerradoMes}` : null);
+  const { datos: ahorro } = useApi(visible ? '/ahorro' : null);
+  const [guardando, setGuardando] = useState(false);
 
   if (!visible || !cerrado || cerrado.ingresos + cerrado.gastos === 0) return null;
 
@@ -80,40 +97,55 @@ export default function CierreMes() {
 
   const objetivo = cerrado.objetivo_ars;
   const diferencia = objetivo ? cerrado.ahorro - objetivo : null;
+  const delMes = ahorro?.meses.find((m) => m.mes === cerradoMes);
+  const falta = delMes?.sin_guardar ?? 0;
 
   return (
-    <section className="tarjeta tarjeta--cierre" aria-labelledby="cierre-titulo">
-      <div className="tarjeta__cabecera">
-        <h2 id="cierre-titulo" className="tarjeta__titulo">
-          Así cerró {nombreMesSolo(cerradoMes)}
-        </h2>
-        <button
-          type="button"
-          className="boton-icono cierre__cerrar"
-          onClick={descartar}
-          aria-label={`Listo, ocultar el cierre de ${nombreMesSolo(cerradoMes)}`}
-          title="Listo"
-        >
-          <Icono nombre="cerrar" tamano={18} />
-        </button>
-      </div>
-      <div className="cierre__ahorro">
-        <p>
-          {cerrado.ahorro < 0 ? 'Gastaron más de lo que entró: ' : 'Ahorraron '}
-          <strong className={`cierre__monto${cerrado.ahorro < 0 ? ' es-negativo' : ''}`}>{dinero(Math.abs(cerrado.ahorro))}</strong>
-        </p>
-        {diferencia !== null && (
-          <p className={diferencia >= 0 ? 'es-bien' : 'es-alerta'}>
-            {diferencia >= 0
-              ? `Cumplieron el objetivo de ${dinero(objetivo)}${diferencia > 0 ? ` y sobraron ${dinero(diferencia)}` : ''}.`
-              : `Faltaron ${dinero(-diferencia)} para el objetivo de ${dinero(objetivo)}.`}
+    <>
+      <section className="tarjeta tarjeta--cierre" aria-labelledby="cierre-titulo">
+        <div className="tarjeta__cabecera">
+          <h2 id="cierre-titulo" className="tarjeta__titulo">
+            Así cerró {nombreMesSolo(cerradoMes)}
+          </h2>
+          <button
+            type="button"
+            className="boton-icono cierre__cerrar"
+            onClick={descartar}
+            aria-label={`Listo, ocultar el cierre de ${nombreMesSolo(cerradoMes)}`}
+            title="Listo"
+          >
+            <Icono nombre="cerrar" tamano={18} />
+          </button>
+        </div>
+        <div className="cierre__ahorro">
+          <p>
+            {cerrado.ahorro < 0 ? 'Gastaron más de lo que entró: ' : 'Ahorraron '}
+            <strong className={`cierre__monto${cerrado.ahorro < 0 ? ' es-negativo' : ''}`}>{dinero(Math.abs(cerrado.ahorro))}</strong>
           </p>
-        )}
-      </div>
-      <Datos cerrado={cerrado} mes={cerradoMes} />
-      <button type="button" className="boton boton--chico cierre__ver" onClick={() => setMes(cerradoMes)}>
-        Ver {nombreMesSolo(cerradoMes)}
-      </button>
-    </section>
+          {diferencia !== null && (
+            <p className={diferencia >= 0 ? 'es-bien' : 'es-alerta'}>
+              {diferencia >= 0
+                ? `Cumplieron el objetivo de ${dinero(objetivo)}${diferencia > 0 ? ` y sobraron ${dinero(diferencia)}` : ''}.`
+                : `Faltaron ${dinero(-diferencia)} para el objetivo de ${dinero(objetivo)}.`}
+            </p>
+          )}
+        </div>
+        <Datos cerrado={cerrado} mes={cerradoMes} />
+        {delMes && <Guardado delMes={delMes} />}
+        <div className="acciones acciones--inicio">
+          {falta > 0 && (
+            <button type="button" className="boton boton--principal boton--chico" onClick={() => setGuardando(true)}>
+              {delMes.guardado > 0 ? 'Guardar el resto' : 'Guardarlo'}
+            </button>
+          )}
+          <button type="button" className="boton boton--chico" onClick={() => setMes(cerradoMes)}>
+            Ver {nombreMesSolo(cerradoMes)}
+          </button>
+        </div>
+      </section>
+      <Hoja titulo={`Guardar lo de ${nombreMesSolo(cerradoMes)}`} abierta={guardando} onCerrar={() => setGuardando(false)}>
+        {guardando && <FormAporte cuentas={ahorro.cuentas} mes={cerradoMes} sugerido={falta} onListo={() => setGuardando(false)} />}
+      </Hoja>
+    </>
   );
 }

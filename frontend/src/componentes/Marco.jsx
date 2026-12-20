@@ -10,6 +10,7 @@ const SECCIONES = [
   { a: '/', icono: 'inicio', nombre: 'Inicio' },
   { a: '/movimientos', icono: 'lista', nombre: 'Movimientos' },
   { a: '/plan', icono: 'plan', nombre: 'Plan' },
+  { a: '/ahorro', icono: 'ahorro', nombre: 'Ahorro' },
   { a: '/calendario', icono: 'calendario', nombre: 'Calendario' },
   { a: '/ajustes', icono: 'ajustes', nombre: 'Ajustes' },
 ];
@@ -70,8 +71,9 @@ export default function Marco() {
         {cargar}
         <Enlace seccion={SECCIONES[2]} />
         <Enlace seccion={SECCIONES[3]} />
-        {/* En el celular Ajustes se abre desde el engranaje de Inicio */}
+        {/* En el celular Calendario y Ajustes se abren desde AccesosCelular, arriba en Inicio */}
         <Enlace seccion={SECCIONES[4]} className="solo-escritorio" />
+        <Enlace seccion={SECCIONES[5]} className="solo-escritorio" />
         <PieNav />
       </nav>
       <main className="contenido">

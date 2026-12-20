@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import confetti from 'canvas-confetti';
 import Ayuda from '../componentes/Ayuda';
 import BarraMes from '../componentes/BarraMes';
+import Cabecera from '../componentes/Cabecera';
 import CierreMes from '../componentes/CierreMes';
 import Cupos from '../componentes/Cupos';
 import Estado from '../componentes/Estado';
@@ -11,7 +12,6 @@ import Hoja from '../componentes/Hoja';
 import Evolucion from '../componentes/Evolucion';
 import Icono, { IconoCategoria } from '../componentes/Icono';
 import Indicadores from '../componentes/Indicadores';
-import SelectorMes from '../componentes/SelectorMes';
 import SelectorRitmo from '../componentes/SelectorRitmo';
 import Torta from '../componentes/Torta';
 import { useApp } from '../estado/contextos';
@@ -260,12 +260,7 @@ export default function Inicio() {
 
   return (
     <>
-      <header className="cabecera">
-        <SelectorMes />
-        <Link to="/ajustes" className="boton-icono solo-celular" aria-label="Ajustes">
-          <Icono nombre="ajustes" />
-        </Link>
-      </header>
+      <Cabecera accesos />
       <Estado datos={resumen} error={error} reintentar={reintentar}>
         {resumen && (
           <div className="tablero tablero--parejo pantalla">
