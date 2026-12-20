@@ -79,6 +79,7 @@ La mascota (easter egg) sigue en el código, desactivada con `MASCOTA_HABILITADA
 
 | Versión | Fecha | Cambios |
 |---|---|---|
+| 2.15.0 | 2026-12-19 | En el celular se pasa de sección deslizando, en el orden de la barra de abajo (`useDeslizar`, adaptado de app-gym). Gráficos, hojas y campos conservan su gesto. Calendario y Ajustes no entran en el recorrido. Se vuelve atrás con 2.14.0. |
 | 2.14.0 | 2026-12-19 | Sección Ahorro: aportes y retiros por persona y del pozo común, en pesos o dólares, y lo que falta guardar de cada mes (tabla nueva, sin ALTER). El cierre del mes suma un botón para guardarlo. En el celular ocupa el lugar de Calendario, que pasa a un ícono en Inicio. Se vuelve atrás con 2.13.0. |
 | 2.13.0 | 2026-12-10 | Hojas del celular: siguen al dedo desde cualquier parte (agarradera, título o contenido); hacia arriba crecen hasta toda la pantalla y hacia abajo se achican o se cierran. Un toque fuera de los controles (botones, chips, campos) las agranda. Ya agrandadas, el contenido se desplaza normal. Se vuelve atrás con 2.12.1. |
 | 2.12.1 | 2026-12-10 | Las ayudas («?») en el celular se abren en una hoja desde abajo en lugar del globo, que se salía de la pantalla y la ensanchaba. En escritorio siguen como globo. Se vuelve atrás con 2.12.0. |

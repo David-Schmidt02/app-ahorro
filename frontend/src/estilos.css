@@ -154,6 +154,16 @@ a {
 
 /* ---------- Marco y navegación ---------- */
 
+/* En el celular el gesto horizontal cambia de sección (useDeslizar), también desde el espacio vacío de abajo */
+@media (max-width: 879px) {
+  .marco {
+    min-height: 100dvh;
+    touch-action: pan-y pinch-zoom;
+    /* La pantalla que entra de costado no ensancha la página: si no, la barra de abajo se corre */
+    overflow-x: clip;
+  }
+}
+
 .contenido {
   width: 100%;
   max-width: 680px;

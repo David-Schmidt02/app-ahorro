@@ -1,6 +1,6 @@
 # Ahorro
 
-> **Versión** 2.14.0 · **Última actualización** 2026-12-19 · [Desarrollo, deploy e historial de versiones](docs/DESARROLLO.md)
+> **Versión** 2.15.0 · **Última actualización** 2026-12-19 · [Desarrollo, deploy e historial de versiones](docs/DESARROLLO.md)
 
 Libreta compartida de la casa para dos personas: gastos del día a día, ingresos, pagos fijos y en cuotas, calendario de vencimientos y un objetivo de ahorro mensual. La hice para usarla en pareja: la cargamos desde el celular en el momento y la miramos con calma en la compu.
 
@@ -35,6 +35,8 @@ Libreta compartida de la casa para dos personas: gastos del día a día, ingreso
 - **Plan › Fijos**: alquiler, expensas, servicios, sueldos (todos los meses, un día dado), compras en cuotas y pagos únicos con fecha, con el mismo formulario que la carga y su estado en el mes elegido. Un fijo puede pagarse solo algunos meses del año (una cuota de marzo a noviembre) y, desde su pendiente en Inicio, cambiar solo ese mes la fecha o el monto, o saltearse ese mes. Al registrarlos se carga el monto real.
 - **Calendario** (en el celular, desde el ícono de arriba en Inicio): vencimientos del mes (a pagar, vencidos, a cobrar, registrados), eventos propios (cumpleaños y aniversarios anuales, salidas, recordatorios) y los de otros calendarios conectados. En escritorio cada día muestra sus nombres; debajo del día elegido, lo que viene en los próximos 7 días.
 - **Ajustes**: cotización del blue y copia de seguridad. El tema (claro, oscuro o el del sistema) y la cuenta están al pie de la barra lateral en escritorio y en Ajustes en el celular.
+
+En el celular se pasa de una sección a la de al lado deslizando, en el orden de la barra de abajo.
 
 En escritorio ninguna sección desplaza la página: cada columna (y la libreta, los pagos del mes y las listas largas) se desplaza por su cuenta.
 
